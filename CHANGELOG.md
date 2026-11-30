@@ -1,7 +1,4 @@
----
-packages:
-  npm:create-nelsonlai-app: minor
----
+## create-nelsonlai-app@0.1.0
 
 ### Scaffold a Next.js or TanStack Start project
 

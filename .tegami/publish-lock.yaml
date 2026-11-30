@@ -1,0 +1,11 @@
+core:changelogs:
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Scaffold a Next.js or TanStack Start project\n\nRun `pnpm create nelsonlai-app` to generate a TypeScript project. Choose a framework and development tools interactively, or pass a project directory and flags for a noninteractive setup.\n"
+    filename: initial-release.md
+    v: 0.0.0
+core:packages:
+  - changelogIds:
+      - initial-release.md
+    id: npm:create-nelsonlai-app
+    updated: true
+npm:packages:
+  - id: npm:create-nelsonlai-app
