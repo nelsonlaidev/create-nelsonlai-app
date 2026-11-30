@@ -1,0 +1,27 @@
+{{#if tailwindcss}}
+import tailwindcss from '@tailwindcss/vite'
+{{/if}}
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+{{#if varlock}}
+import { varlockVitePlugin } from '@varlock/vite-integration'
+{{/if}}
+import viteReact from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  resolve: { tsconfigPaths: true },
+  plugins: [
+{{#if varlock}}
+    varlockVitePlugin({ ssrInjectMode: 'auto-load' }),
+{{/if}}
+{{#if tailwindcss}}
+    tailwindcss(),
+{{/if}}
+    tanstackStart(),
+{{#if reactCompiler}}
+    viteReact({ compiler: true }),
+{{else}}
+    viteReact(),
+{{/if}}
+  ],
+})

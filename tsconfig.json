@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "target": "ES2024",
+    "types": ["node"]
+  },
+  "extends": "@nelsonlaidev/typescript-config/base.json",
+  "include": ["**/*.ts"]
+}

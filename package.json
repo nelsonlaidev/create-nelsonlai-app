@@ -1,0 +1,56 @@
+{
+  "name": "create-nelsonlai-app",
+  "version": "0.0.0",
+  "description": "Scaffold a Next.js or TanStack Start app with your choice of development tools.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nelsonlaidev/create-nelsonlai-app.git"
+  },
+  "bin": {
+    "create-nelsonlai-app": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src/**/templates/**/*.hbs"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "knip": "knip",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "prepack": "pnpm run build",
+    "start": "node dist/cli.js",
+    "tegami": "node scripts/tegami.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "commander": "15.1.0",
+    "execa": "9.6.1",
+    "node-plop": "0.32.3",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@nelsonlaidev/oxfmt-config": "0.3.1",
+    "@nelsonlaidev/oxlint-config": "1.3.1",
+    "@nelsonlaidev/typescript-config": "3.0.0",
+    "@types/node": "24.19.4",
+    "knip": "6.49.0",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "plop": "4.0.5",
+    "tegami": "1.5.0",
+    "tsdown": "0.23.7",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24.4.0"
+  },
+  "packageManager": "pnpm@11.25.0"
+}

@@ -1,0 +1,15 @@
+packages:
+  - .
+
+allowBuilds:
+{{#if tailwindcss}}
+  lightningcss: true
+{{/if}}
+  sharp: true
+{{#if varlock}}
+
+overrides:
+  '@next/env': 'npm:@varlock/nextjs-integration@2.0.1'
+{{/if}}
+
+saveExact: true

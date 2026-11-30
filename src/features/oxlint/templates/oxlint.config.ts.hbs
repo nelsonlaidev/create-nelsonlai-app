@@ -1,0 +1,12 @@
+import { defineConfig, {{#if nextjs}}nextjs, {{/if}}react{{#if tailwindcss}}, tailwindcss{{/if}} } from '@nelsonlaidev/oxlint-config'
+
+export default defineConfig({
+  overrides: [react(){{#if nextjs}}, nextjs(){{/if}}{{#if tailwindcss}}, tailwindcss(){{/if}}],
+{{#if tailwindcss}}
+  settings: {
+    'better-tailwindcss': {
+      entryPoint: './{{tailwindStylesheet}}',
+    },
+  },
+{{/if}}
+})

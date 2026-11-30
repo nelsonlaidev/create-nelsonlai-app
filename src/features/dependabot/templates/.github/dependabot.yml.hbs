@@ -1,0 +1,38 @@
+{{#*inline "updatePolicy"}}
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'Asia/Hong_Kong'
+
+    groups:
+      minor-and-patch:
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+
+    labels:
+      - dependencies
+
+    open-pull-requests-limit: 10
+{{/inline}}
+version: 2
+
+updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+
+{{> updatePolicy}}
+
+    ignore:
+      - dependency-name: 'typescript'
+        versions: ['>=6.1.0']
+{{#if githubActions}}
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+
+{{> updatePolicy}}
+{{/if}}

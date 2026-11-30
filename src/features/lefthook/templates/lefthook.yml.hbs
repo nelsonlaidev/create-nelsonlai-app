@@ -1,0 +1,17 @@
+glob_matcher: doublestar
+
+pre-commit:
+{{#if checks.length}}
+  parallel: true
+  jobs:
+{{#each checks}}
+{{#unless @first}}
+
+{{/unless}}
+    - name: {{name}}
+      glob: '{{preCommit.glob}}'
+      run: {{preCommit.run}}
+{{/each}}
+{{else}}
+  jobs: []
+{{/if}}

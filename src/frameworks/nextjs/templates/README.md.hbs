@@ -1,0 +1,26 @@
+# {{name}}
+
+## Development
+
+```sh
+pnpm install
+{{#if varlock}}
+pnpm env:generate
+{{/if}}
+pnpm dev
+```
+
+Edit `src/app/page.tsx` to change the homepage and `src/app/layout.tsx` to change the root layout.
+
+Next.js generates route types during development and builds. To check a fresh clone before starting the development server, run `pnpm exec next typegen` and then `pnpm typecheck`.
+{{#if knip}}
+
+Run `pnpm knip` to find unused files, exports, and dependencies.
+{{/if}}
+
+## Production
+
+```sh
+pnpm build
+pnpm start
+```

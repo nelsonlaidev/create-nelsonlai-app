@@ -1,0 +1,16 @@
+import type { Feature } from '@/core/feature-resolver'
+
+export const oxfmt: Feature = {
+  name: 'oxfmt',
+  vscodeExtension: 'oxc.oxc-vscode',
+  description: 'Format source files',
+  frameworks: ['nextjs', 'tanstack-start'],
+  checked: true,
+  packageType: 'module',
+  devDependencies: { '@nelsonlaidev/oxfmt-config': '0.3.1', oxfmt: '0.80.0' },
+  scripts: { format: 'oxfmt', 'format:check': 'oxfmt --check' },
+  preCommit: {
+    glob: '**/*',
+    run: 'pnpm oxfmt --check --no-error-on-unmatched-pattern {staged_files}',
+  },
+}

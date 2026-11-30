@@ -1,0 +1,21 @@
+{{#if tailwindcss}}
+import './globals.css'
+
+{{/if}}
+import type { Metadata } from 'next'
+
+export const metadata: Metadata = {
+  title: '{{name}}',
+}
+
+function RootLayout(props: LayoutProps<'/'>) {
+  const { children } = props
+
+  return (
+    <html lang='en'>
+      <body>{children}</body>
+    </html>
+  )
+}
+
+export default RootLayout

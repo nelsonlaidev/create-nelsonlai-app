@@ -1,0 +1,21 @@
+import type { NextConfig } from 'next'
+{{#if varlock}}
+
+import { varlockNextConfigPlugin } from '@varlock/nextjs-integration/plugin'
+
+const withVarlock = varlockNextConfigPlugin()
+{{/if}}
+
+{{#if reactCompiler}}
+const config: NextConfig = {
+  reactCompiler: true,
+}
+{{else}}
+const config: NextConfig = {}
+{{/if}}
+
+{{#if varlock}}
+export default withVarlock(config)
+{{else}}
+export default config
+{{/if}}
