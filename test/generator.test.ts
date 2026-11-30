@@ -232,7 +232,7 @@ test.each(featureSelections)(
     expect('varlock' in manifest.dependencies).toBe(defaults)
     expect('@varlock/vite-integration' in manifest.devDependencies).toBe(defaults)
     const config = await readFile(path.join(project, 'vite.config.ts'), 'utf-8')
-    expect(config.includes("varlockVitePlugin({ ssrInjectMode: 'auto-load' })")).toBe(defaults)
+    expect(config.includes('varlockVitePlugin()')).toBe(defaults)
 
     expect(config).toContain(reactCompiler ? 'viteReact({ compiler: true })' : 'viteReact()')
     expect(manifest.devDependencies['oxc-transform-react']).toBe(reactCompiler ? '0.156.0' : undefined)

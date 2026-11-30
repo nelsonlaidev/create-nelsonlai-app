@@ -12,7 +12,7 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
 {{#if varlock}}
-    varlockVitePlugin({ ssrInjectMode: 'auto-load' }),
+    varlockVitePlugin(),
 {{/if}}
 {{#if tailwindcss}}
     tailwindcss(),
