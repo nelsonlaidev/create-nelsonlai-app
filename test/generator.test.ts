@@ -62,7 +62,8 @@ test('the project prompt preselects all features except Dependabot and accepts a
   expect(choices).toContainEqual(expect.objectContaining({ value: 'dependabot', checked: false }))
 
   for (const selected of [['agents'], ['dependabot'], ['tailwindcss'], ['oxlint', 'oxfmt'], []]) {
-    // oxlint-disable-next-line no-await-in-loop -- The cases share an interactive prompt instance.
+    // The cases share an interactive prompt instance.
+    // oxlint-disable-next-line no-await-in-loop
     const answers = (await project.runPrompts(['demo', 'nextjs', selected.join(','), 'no', 'no'])) as ProjectAnswers
     expect(answers.features).toStrictEqual(selected)
   }
@@ -576,6 +577,23 @@ test.each([false, true])(
     expect(await readdir(path.dirname(destination))).toStrictEqual(['web'])
   },
 )
+
+test('Git initialization commits the scaffold even when installation is skipped', async () => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-git-'))
+  const gitConfig = path.join(dir.path, 'gitconfig')
+  await writeFile(gitConfig, '[user]\n  name = Generator Test\n  email = test@example.com\n')
+  const env = { GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: '1' }
+  const cwd = path.join(dir.path, 'demo')
+
+  await execa(process.execPath, [bin, 'demo', '--framework', 'nextjs', '--git', '--no-install'], { cwd: dir.path, env })
+
+  const log = await execa('git', ['log', '--format=%s'], { cwd, env })
+  expect(log.stdout).toBe('chore: initial commit')
+  const files = await execa('git', ['ls-tree', '-r', '--name-only', 'HEAD'], { cwd, env })
+  expect(files.stdout.split('\n')).toEqual(expect.arrayContaining(['.gitignore', 'package.json', 'src/app/page.tsx']))
+  const status = await execa('git', ['status', '--porcelain'], { cwd, env })
+  expect(status.stdout).toBe('')
+})
 
 test('an installation failure prints the path to the generated project', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-retry-'))

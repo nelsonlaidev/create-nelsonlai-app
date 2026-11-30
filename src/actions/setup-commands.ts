@@ -2,8 +2,13 @@ import path from 'node:path'
 
 import { execa } from 'execa'
 
-export function formatSetupCommands(directory: string, commands: string[][]) {
-  const steps = commands.map((args) => `  pnpm ${args.join(' ')}`)
+export type SetupCommand = [program: 'pnpm' | 'git', ...args: string[]]
+
+export function formatSetupCommands(directory: string, commands: SetupCommand[]) {
+  const steps = commands.map((command) => {
+    const args = command.map((arg) => (arg.includes(' ') ? `"${arg}"` : arg))
+    return `  ${args.join(' ')}`
+  })
   const relative = path.relative(process.cwd(), directory)
   if (relative) {
     if (process.platform === 'win32') {
@@ -17,11 +22,12 @@ export function formatSetupCommands(directory: string, commands: string[][]) {
   return steps.join('\n')
 }
 
-export async function installDependencies(directory: string, commands: string[][]) {
-  for (const [index, args] of commands.entries()) {
+export async function runSetupCommands(directory: string, commands: SetupCommand[]) {
+  for (const [index, [program, ...args]] of commands.entries()) {
     try {
-      // oxlint-disable-next-line no-await-in-loop -- Setup commands depend on earlier commands succeeding.
-      await execa('pnpm', args, { cwd: directory, stdio: 'inherit' })
+      // Setup commands depend on earlier commands succeeding.
+      // oxlint-disable-next-line no-await-in-loop
+      await execa(program, args, { cwd: directory, stdio: 'inherit' })
     } catch (error) {
       const remaining = formatSetupCommands(directory, commands.slice(index))
       throw new Error(`${String(error)}\nTo resume setup:\n${remaining}`, {
@@ -29,5 +35,5 @@ export async function installDependencies(directory: string, commands: string[][
       })
     }
   }
-  return 'Dependency and tool setup complete'
+  return 'Project setup complete'
 }

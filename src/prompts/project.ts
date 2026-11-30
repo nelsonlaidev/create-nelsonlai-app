@@ -40,7 +40,7 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
         checked,
       })),
     },
-    { type: 'confirm', name: 'git', message: 'Initialize Git?', default: true },
+    { type: 'confirm', name: 'git', message: 'Initialize Git and create the initial commit?', default: true },
     { type: 'confirm', name: 'install', message: 'Install dependencies with pnpm?', default: true },
   ]
 }

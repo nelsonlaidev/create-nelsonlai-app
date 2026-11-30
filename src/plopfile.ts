@@ -1,10 +1,9 @@
 import type { ActionType, NodePlopAPI } from 'plop'
+import type { SetupCommand } from '@/actions/setup-commands'
 import type { ProjectAnswers } from '@/prompts/project'
 
-import { execa } from 'execa'
-
-import { formatSetupCommands, installDependencies } from '@/actions/install-dependencies'
 import { mergePackageJson } from '@/actions/merge-package-json'
+import { formatSetupCommands, runSetupCommands } from '@/actions/setup-commands'
 import { resolveFeatures } from '@/core/feature-resolver'
 import { writeProjectFiles } from '@/core/project-directory'
 import { configureLefthook } from '@/features/lefthook'
@@ -63,22 +62,25 @@ function registerProject(plop: NodePlopAPI) {
         writeProjectFiles(staging, destination)
         return 'Project files created'
       })
-      if (git) {
-        actions.push(async () => {
-          await execa('git', ['init', '--quiet'], { cwd: destination })
-          return 'Git initialized'
-        })
-      }
-      const commands = [['install']]
-      if (tools.has('varlock')) commands.push(['run', 'env:generate'])
-      if (framework === 'tanstack-start') commands.push(['build'])
-      if (framework === 'nextjs') commands.push(['exec', 'next', 'typegen'])
-      if (tools.has('oxfmt')) commands.push(['run', 'format'])
-      if (git && tools.has('lefthook')) commands.push(['run', 'hooks:install'])
+      const pnpmCommands: SetupCommand[] = [['pnpm', 'install']]
+      if (tools.has('varlock')) pnpmCommands.push(['pnpm', 'run', 'env:generate'])
+      if (framework === 'tanstack-start') pnpmCommands.push(['pnpm', 'build'])
+      if (framework === 'nextjs') pnpmCommands.push(['pnpm', 'exec', 'next', 'typegen'])
+      if (tools.has('oxfmt')) pnpmCommands.push(['pnpm', 'run', 'format'])
+      if (git && tools.has('lefthook')) pnpmCommands.push(['pnpm', 'run', 'hooks:install'])
+
+      const commands: SetupCommand[] = []
+      if (git) commands.push(['git', 'init', '--quiet'])
       if (install) {
-        actions.push('Installing dependencies with pnpm...', async () => installDependencies(destination, commands))
+        actions.push('Installing dependencies with pnpm...')
+        commands.push(...pnpmCommands)
       }
-      const steps = formatSetupCommands(destination, [...(install ? [] : commands), ['dev']])
+      if (git) {
+        commands.push(['git', 'add', '--all'], ['git', 'commit', '--quiet', '-m', 'chore: initial commit'])
+      }
+      if (commands.length > 0) actions.push(async () => runSetupCommands(destination, commands))
+
+      const steps = formatSetupCommands(destination, [...(install ? [] : pnpmCommands), ['pnpm', 'dev']])
       actions.push(`\nCreated ${name} in ${destination}.\n\n${steps}`)
       return actions
     },
