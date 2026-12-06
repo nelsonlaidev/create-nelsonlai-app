@@ -503,7 +503,10 @@ test.each([
   const manifest = JSON.parse(await readFile(path.join(destination, 'package.json'), 'utf-8')) as PackageManifest
   expect(manifest.name).toBe(name)
   expect(await readFile(path.join(destination, '.cspell/names.txt'), 'utf-8')).toContain(`${name}\n`)
-  expect(await readFile(path.join(destination, '.env.schema'), 'utf-8')).toContain(`APP_NAME=${name}`)
+  const envSchema = await readFile(path.join(destination, '.env.schema'), 'utf-8')
+  expect(envSchema).toContain('# @defaultRequired=true')
+  expect(envSchema).toContain('# @defaultSensitive=true')
+  expect(envSchema).toContain(`APP_NAME=${name}`)
   expect(stdout).toContain(`Created ${name} in ${destination}.`)
 
   const cd = stdout.split('\n').find((line) => line.startsWith('  cd ') || line.startsWith('  Set-Location '))
