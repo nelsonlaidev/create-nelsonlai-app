@@ -1,14 +1,10 @@
 core:changelogs:
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Create an initial commit in generated projects\n\nWith Git enabled, the generator creates a `chore: initial commit` after setup, including the lockfile when dependencies are installed. With `--no-install`, it commits the scaffold immediately.\n"
-    filename: initial-git-commit.md
-    v: 0.0.0
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Use Varlock's init-only mode for TanStack Start SSR\n\nNew TanStack Start projects use the Varlock Vite plugin's default SSR mode. Supply the resolved environment when starting the production server, for example with `varlock run`.\n"
-    filename: varlock-ssr-init-only.md
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Default Varlock schema variables to required and sensitive\n\nAdd `# @defaultRequired=true` and `# @defaultSensitive=true` to the generated `.env.schema` template.\n"
+    filename: varlock-default-decorators.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - initial-git-commit.md
-      - varlock-ssr-init-only.md
+      - varlock-default-decorators.md
     id: npm:create-nelsonlai-app
     updated: true
 npm:packages:

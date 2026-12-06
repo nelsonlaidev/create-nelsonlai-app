@@ -1,3 +1,9 @@
+## create-nelsonlai-app@0.2.1
+
+### Default Varlock schema variables to required and sensitive
+
+Add `# @defaultRequired=true` and `# @defaultSensitive=true` to the generated `.env.schema` template.
+
 ## create-nelsonlai-app@0.2.0
 
 ### Create an initial commit in generated projects
