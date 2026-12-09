@@ -1,3 +1,13 @@
+## create-nelsonlai-app@0.2.2
+
+### Add TanStack Devtools to TanStack Start template
+
+Include `@tanstack/devtools-vite`, `@tanstack/react-devtools`, and `@tanstack/react-router-devtools` in `devDependencies`, enable `devtools()` in `vite.config.ts`, and render `<TanStackDevtools />` with `TanStackRouterDevtoolsPanel` in `src/routes/__root.tsx`.
+
+### Add Nitro Vite plugin to TanStack Start template
+
+Include `nitro` in `dependencies` and enable `nitro()` from `nitro/vite` in the generated TanStack Start `vite.config.ts` template.
+
 ## create-nelsonlai-app@0.2.1
 
 ### Default Varlock schema variables to required and sensitive
