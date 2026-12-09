@@ -229,6 +229,14 @@ test.each(featureSelections)(
       expect(version).toMatch(/^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/)
     }
     expect(manifest.devDependencies['@nelsonlaidev/typescript-config']).toBeTruthy()
+    for (const dependency of [
+      '@tanstack/devtools-vite',
+      '@tanstack/react-devtools',
+      '@tanstack/react-router-devtools',
+    ]) {
+      expect(manifest.devDependencies[dependency]).toBeTruthy()
+      expect(manifest.dependencies).not.toHaveProperty(dependency)
+    }
     expect(manifest.dependencies.nitro).toBeTruthy()
     expect(manifest.devDependencies).not.toHaveProperty('nitro')
     expect(manifest.devDependencies).not.toHaveProperty('@tanstack/router-cli')
@@ -236,9 +244,18 @@ test.each(featureSelections)(
     expect('varlock' in manifest.dependencies).toBe(defaults)
     expect('@varlock/vite-integration' in manifest.devDependencies).toBe(defaults)
     const config = await readFile(path.join(project, 'vite.config.ts'), 'utf-8')
+    expect(config).toContain("import { devtools } from '@tanstack/devtools-vite'")
+    expect(config).toContain('devtools()')
+    expect(config.indexOf('devtools()')).toBeLessThan(config.indexOf('tanstackStart()'))
     expect(config).toContain("import { nitro } from 'nitro/vite'")
     expect(config).toContain('nitro()')
     expect(config.includes('varlockVitePlugin()')).toBe(defaults)
+
+    const rootRoute = await readFile(path.join(project, 'src/routes/__root.tsx'), 'utf-8')
+    expect(rootRoute).toContain("import { TanStackDevtools } from '@tanstack/react-devtools'")
+    expect(rootRoute).toContain("import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'")
+    expect(rootRoute).toContain('<TanStackDevtools')
+    expect(rootRoute).toContain('<TanStackRouterDevtoolsPanel />')
 
     expect(config).toContain(reactCompiler ? 'viteReact({ compiler: true })' : 'viteReact()')
     expect(manifest.devDependencies['oxc-transform-react']).toBe(reactCompiler ? '0.156.0' : undefined)
