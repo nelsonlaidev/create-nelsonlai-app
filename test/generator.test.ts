@@ -212,6 +212,7 @@ test.each(featureSelections)(
     expect(manifest.packageManager).toBe(generatorPackage.packageManager)
 
     expect(manifest.scripts['generate-routes']).toBeUndefined()
+    expect(manifest.scripts.start).toBeUndefined()
     expect(manifest.scripts.typecheck).toBe('tsc --noEmit')
     expect(manifest.scripts.knip).toBe(knip ? 'knip' : undefined)
     expect(manifest.scripts['hooks:install']).toBe(defaults ? 'lefthook install' : undefined)
@@ -225,14 +226,18 @@ test.each(featureSelections)(
       ...manifest.dependencies,
       ...manifest.devDependencies,
     })) {
-      expect(version).toMatch(/^\d+\.\d+\.\d+$/)
+      expect(version).toMatch(/^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/)
     }
     expect(manifest.devDependencies['@nelsonlaidev/typescript-config']).toBeTruthy()
+    expect(manifest.dependencies.nitro).toBeTruthy()
+    expect(manifest.devDependencies).not.toHaveProperty('nitro')
     expect(manifest.devDependencies).not.toHaveProperty('@tanstack/router-cli')
 
     expect('varlock' in manifest.dependencies).toBe(defaults)
     expect('@varlock/vite-integration' in manifest.devDependencies).toBe(defaults)
     const config = await readFile(path.join(project, 'vite.config.ts'), 'utf-8')
+    expect(config).toContain("import { nitro } from 'nitro/vite'")
+    expect(config).toContain('nitro()')
     expect(config.includes('varlockVitePlugin()')).toBe(defaults)
 
     expect(config).toContain(reactCompiler ? 'viteReact({ compiler: true })' : 'viteReact()')
