@@ -1,10 +1,14 @@
 core:changelogs:
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Default Varlock schema variables to required and sensitive\n\nAdd `# @defaultRequired=true` and `# @defaultSensitive=true` to the generated `.env.schema` template.\n"
-    filename: varlock-default-decorators.md
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Add TanStack Devtools to TanStack Start template\n\nInclude `@tanstack/devtools-vite`, `@tanstack/react-devtools`, and `@tanstack/react-router-devtools` in `devDependencies`, enable `devtools()` in `vite.config.ts`, and render `<TanStackDevtools />` with `TanStackRouterDevtoolsPanel` in `src/routes/__root.tsx`.\n"
+    filename: tanstack-start-devtools.md
+    v: 0.0.0
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Add Nitro Vite plugin to TanStack Start template\n\nInclude `nitro` in `dependencies` and enable `nitro()` from `nitro/vite` in the generated TanStack Start `vite.config.ts` template.\n"
+    filename: tanstack-start-nitro.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - varlock-default-decorators.md
+      - tanstack-start-devtools.md
+      - tanstack-start-nitro.md
     id: npm:create-nelsonlai-app
     updated: true
 npm:packages:
