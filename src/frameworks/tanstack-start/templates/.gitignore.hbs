@@ -1,3 +1,18 @@
+{{#if monorepo}}
+# Build Output
+dist/
+
+# TanStack
+.tanstack/
+
+# Nitro
+.output/
+{{#if varlock}}
+
+# Varlock
+src/env.ts
+{{/if}}
+{{else}}
 # Dependencies
 node_modules/
 
@@ -21,3 +36,4 @@ src/env.ts
 
 # Miscellaneous
 .DS_Store
+{{/if}}

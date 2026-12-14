@@ -4,6 +4,7 @@ export const oxlint: Feature = {
   name: 'oxlint',
   vscodeExtension: 'oxc.oxc-vscode',
   description: 'Lint JavaScript and TypeScript',
+  scope: 'root',
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
   packageType: 'module',

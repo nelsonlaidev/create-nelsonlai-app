@@ -1,0 +1,25 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo watch dev",
+{{#if nextjs}}
+    "start": "pnpm --filter {{scope}}/web start",
+{{/if}}
+{{#if hasRootTsFiles}}
+    "typecheck": "turbo run typecheck typecheck:root",
+    "typecheck:root": "tsc --noEmit"
+{{else}}
+    "typecheck": "turbo run typecheck"
+{{/if}}
+  },
+  "devDependencies": {
+{{#if hasRootTsFiles}}
+    "@nelsonlaidev/typescript-config": "catalog:",
+{{/if}}
+    "turbo": "latest",
+    "typescript": "catalog:"
+  }
+}

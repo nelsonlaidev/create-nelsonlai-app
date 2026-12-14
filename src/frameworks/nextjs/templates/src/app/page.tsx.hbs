@@ -1,7 +1,14 @@
+{{#if monorepo}}
+import { Counter } from '{{scope}}/ui/components/counter'
+
+{{/if}}
 function Page() {
   return (
     <main>
       <h1>{{name}}</h1>
+{{#if monorepo}}
+      <Counter />
+{{/if}}
     </main>
   )
 }

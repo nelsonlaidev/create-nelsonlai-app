@@ -1,5 +1,5 @@
 {
-  "name": "{{name}}",
+  "name": "{{#if monorepo}}{{scope}}/web{{else}}{{name}}{{/if}}",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,9 @@
     "start": "next start"
   },
   "dependencies": {
+{{#if monorepo}}
+    "{{scope}}/ui": "workspace:*",
+{{/if}}
     "next": "latest",
     "react": "latest",
     "react-dom": "latest"

@@ -9,17 +9,13 @@ export const tailwindcss: Feature = {
   name: 'tailwindcss',
   vscodeExtension: 'bradlc.vscode-tailwindcss',
   description: 'Style the app with Tailwind CSS',
+  scope: 'app',
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
-  devDependencies: { tailwindcss: 'latest' },
-  additionalPackages: (framework): Pick<Feature, 'devDependencies'> => {
-    switch (framework) {
-      case 'nextjs': {
-        return { devDependencies: { '@tailwindcss/postcss': 'latest' } }
-      }
-      case 'tanstack-start': {
-        return { devDependencies: { '@tailwindcss/vite': 'latest' } }
-      }
+  additionalPackages: (framework, _selected, monorepo): Pick<Feature, 'devDependencies'> => {
+    const integration = framework === 'nextjs' ? '@tailwindcss/postcss' : '@tailwindcss/vite'
+    return {
+      devDependencies: monorepo ? { [integration]: 'latest' } : { tailwindcss: 'latest', [integration]: 'latest' },
     }
   },
 }

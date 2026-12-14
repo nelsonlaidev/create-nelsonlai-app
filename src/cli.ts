@@ -10,12 +10,16 @@ import { Command } from 'commander'
 import nodePlop from 'node-plop'
 
 import { defaultFeatureNames, features, frameworks } from '@/core/feature-resolver'
+import { defaultScope } from '@/prompts/project'
 
 const featureChoices = features.map(({ name }) => name)
 const program = new Command('create-nelsonlai-app')
   .description('Scaffold a Next.js or TanStack Start project.')
   .argument('[project-directory]', 'Path to the project directory')
   .option('--framework <name>', `Project framework: ${frameworks.join(' or ')}`)
+  .option('--monorepo', 'Scaffold a pnpm and Turborepo monorepo with apps/web and packages/ui')
+  .option('--no-monorepo', 'Scaffold a single-package project')
+  .option('--scope <name>', `Workspace package scope for monorepos (default: "${defaultScope}")`)
   .option('--features <list>', `Comma-separated features, or "" for none. Choices: ${featureChoices.join(', ')}`)
   .option('--git', 'Initialize a Git repository and create the initial commit')
   .option('--no-git', 'Skip Git initialization')
@@ -25,21 +29,37 @@ const program = new Command('create-nelsonlai-app')
 
 const options = program.opts<{
   framework?: string
+  monorepo?: boolean
+  scope?: string
   features?: string
   git?: boolean
   install?: boolean
 }>()
 
 try {
+  if (options.monorepo === false && options.scope !== undefined) {
+    throw new Error('--scope cannot be used with --no-monorepo.')
+  }
+
+  const monorepoOption = options.monorepo ?? (options.scope === undefined ? undefined : true)
+  const monorepoBypass = monorepoOption?.toString() ?? (process.stdin.isTTY ? '_' : 'false')
+  const scopeBypass = options.scope ?? (monorepoOption && !process.stdin.isTTY ? defaultScope : '_')
+
   const directory = process.cwd()
   const plop = await nodePlop(path.join(import.meta.dirname, 'plopfile.js'), {
     destBasePath: directory,
     force: false,
   })
   const generator = plop.getGenerator('project')
+  if (scopeBypass !== '_' && Array.isArray(generator.prompts)) {
+    const scopePrompt = generator.prompts.find((prompt) => prompt.name === 'scope')
+    if (scopePrompt) scopePrompt.when = true
+  }
   const answers = (await generator.runPrompts([
     program.args[0] ?? '_',
     options.framework ?? '_',
+    monorepoBypass,
+    scopeBypass,
     options.features ?? (process.stdin.isTTY ? '_' : defaultFeatureNames.join(',')),
     options.git?.toString() ?? '_',
     options.install?.toString() ?? '_',

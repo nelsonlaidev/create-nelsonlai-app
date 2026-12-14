@@ -1,0 +1,25 @@
+{
+  "name": "{{scope}}/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+{{#if tailwindcss}}
+    "./globals.css": "./src/styles/globals.css",
+{{/if}}
+    "./components/*": "./src/components/*.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@nelsonlaidev/typescript-config": "catalog:",
+    "@types/react": "catalog:",
+{{#if tailwindcss}}
+    "tailwindcss": "catalog:",
+{{/if}}
+    "typescript": "catalog:"
+  }
+}

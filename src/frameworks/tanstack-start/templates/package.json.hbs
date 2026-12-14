@@ -1,5 +1,5 @@
 {
-  "name": "{{name}}",
+  "name": "{{#if monorepo}}{{scope}}/web{{else}}{{name}}{{/if}}",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+{{#if monorepo}}
+    "{{scope}}/ui": "workspace:*",
+{{/if}}
     "@tanstack/react-router": "latest",
     "@tanstack/react-start": "latest",
     "nitro": "latest",

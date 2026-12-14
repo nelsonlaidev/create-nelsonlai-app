@@ -1,3 +1,9 @@
 {{#if tailwindcss}}
+{{#if monorepo}}
+@import '{{scope}}/ui/globals.css';
+
+@source '../**/*.{ts,tsx}';
+{{else}}
 @import 'tailwindcss';
+{{/if}}
 {{/if}}

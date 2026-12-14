@@ -4,9 +4,29 @@ export default defineConfig({
   overrides: [react(){{#if nextjs}}, nextjs(){{/if}}{{#if tailwindcss}}, tailwindcss(){{/if}}],
 {{#if tailwindcss}}
   settings: {
+{{#if monorepo}}
+{{#if nextjs}}
+    next: {
+      rootDir: 'apps/web/',
+    },
+{{/if}}
+    'better-tailwindcss': {
+      cwd: './packages/ui',
+      entryPoint: './src/styles/globals.css',
+    },
+{{else}}
     'better-tailwindcss': {
       entryPoint: './{{tailwindStylesheet}}',
     },
+{{/if}}
   },
+{{else if monorepo}}
+{{#if nextjs}}
+  settings: {
+    next: {
+      rootDir: 'apps/web/',
+    },
+  },
+{{/if}}
 {{/if}}
 })

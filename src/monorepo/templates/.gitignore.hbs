@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Turborepo
+.turbo/
+
+# TypeScript
+*.tsbuildinfo
+
+# Environment Variables
+.env*
+{{#if varlock}}
+!.env.schema
+{{/if}}
+
+# Miscellaneous
+.DS_Store

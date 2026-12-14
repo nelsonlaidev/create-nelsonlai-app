@@ -1,0 +1,53 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "ui": "tui",
+  "futureFlags": {
+    "watchUsingTaskInputs": true
+  },
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"]
+    },
+    "{{scope}}/web#build": {
+      "dependsOn": ["^build"{{#if varlock}}, "env:generate"{{/if}}],
+{{#if varlock}}
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+{{/if}}
+{{#if nextjs}}
+      "outputs": [".next/**", "!.next/cache/**"]
+{{else}}
+      "outputs": [".output/**"]
+{{/if}}
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]{{#if varlock}},
+      "inputs": ["$TURBO_DEFAULT$", "src/env.ts"]{{/if}}
+    },
+{{#if nextjs}}
+    "{{scope}}/web#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "next-env.d.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"{{#if varlock}}, "src/env.ts"{{/if}}]
+    },
+{{/if}}
+{{#if hasRootTsFiles}}
+    "//#typecheck:root": {},
+{{/if}}
+    "dev": {
+      "cache": false,
+      "dependsOn": ["^build"{{#if varlock}}, "env:generate"{{/if}}],
+      "inputs": ["package.json"],
+      "persistent": true,
+      "interruptible": true,
+      "passThroughEnv": ["*"]
+    }{{#if varlock}},
+    "env:check": {
+      "cache": false,
+      "passThroughEnv": ["*"]
+    },
+    "env:generate": {
+      "dependsOn": ["^env:generate"],
+      "inputs": [".env.schema", "$TURBO_ROOT$/apps/web/.env.schema"],
+      "outputs": ["src/env.ts"]
+    }{{/if}}
+  }
+}

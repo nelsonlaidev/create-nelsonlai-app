@@ -1,14 +1,28 @@
 import type { ActionType, NodePlopAPI } from 'plop'
-import type { SetupCommand } from '@/actions/setup-commands'
+import type { SetupCommand, SetupStep } from '@/actions/setup-commands'
 import type { ProjectAnswers } from '@/prompts/project'
 
-import { configureWorkspace } from '@/actions/configure-workspace'
-import { mergePackageJson } from '@/actions/merge-package-json'
+import { configureWorkspace, formatWorkspaceFile } from '@/actions/configure-workspace'
+import { mergeMonorepoPackageJsons, mergePackageJson } from '@/actions/merge-package-json'
 import { formatSetupCommands, runSetupCommands } from '@/actions/setup-commands'
 import { resolveFeatures } from '@/core/feature-resolver'
 import { writeProjectFiles } from '@/core/project-directory'
 import { tailwindStylesheets } from '@/features/tailwindcss'
-import { projectPrompts } from '@/prompts/project'
+import { defaultScope, normalizeScope, projectPrompts } from '@/prompts/project'
+
+const importCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+const importSortCharMap: Record<string, string> = { '.': '_', '/': '-', _: '.', '-': '/' }
+
+function normalizeImportSource(source: string) {
+  return source.replaceAll(/[./_-]/g, (char) => importSortCharMap[char] ?? char)
+}
+
+function importSortCompare(a: string, b: string) {
+  const primary = importCollator.compare(normalizeImportSource(a), normalizeImportSource(b))
+  if (primary !== 0) return primary
+  if (a < b) return -1
+  return a > b ? 1 : 0
+}
 
 function registerProject(plop: NodePlopAPI) {
   const base = plop.getDestBasePath()
@@ -17,28 +31,72 @@ function registerProject(plop: NodePlopAPI) {
     prompts: projectPrompts(base),
     actions(answers) {
       if (!answers) throw new Error('Missing project answers.')
-      const { name, destination, framework, features, git, install, staging } = answers as ProjectAnswers & {
+      const {
+        name,
+        destination,
+        framework,
+        monorepo,
+        scope: rawScope,
+        features,
+        git,
+        install,
+        staging,
+      } = answers as ProjectAnswers & {
         name: string
         destination: string
         staging: string
       }
-      const selected = resolveFeatures(framework, features)
+      const scope = monorepo ? normalizeScope(rawScope ?? defaultScope) : ''
+      const selected = resolveFeatures(framework, features, monorepo)
       const tools = new Set(selected.map((feature) => feature.name))
       const vscodeExtensions = [...new Set(selected.flatMap((feature) => feature.vscodeExtension ?? []))].toSorted()
       const tailwindcss = tools.has('tailwindcss')
-      const actions: ActionType[] = [`Creating ${name} with ${framework}...`]
-      const templateFolders = [`frameworks/${framework}`, ...selected.map(({ name }) => `features/${name}`)]
-      if (framework === 'nextjs' && tailwindcss) templateFolders.push('features/tailwindcss/nextjs')
-      for (const folder of templateFolders) {
+      const hasRootTsFiles = tools.has('oxlint') || tools.has('oxfmt') || tools.has('knip')
+      const rawScopeWord = scope.slice(1)
+      const scopeWord = monorepo && rawScopeWord !== 'repo' && rawScopeWord !== name ? rawScopeWord : ''
+      const uiImportBeforeTanstack = monorepo
+        ? importSortCompare(`${scope}/ui/components/counter`, '@tanstack/react-router') < 0
+        : false
+      const actions: ActionType[] = [`Creating ${name} with ${framework}${monorepo ? ' (monorepo)' : ''}...`]
+
+      const rootDestination = '{{{staging}}}'
+      const appDestination = monorepo ? '{{{staging}}}/apps/web' : '{{{staging}}}'
+      const templateEntries: Array<{ folder: string; destination: string }> = [
+        { folder: 'frameworks/shared', destination: rootDestination },
+        { folder: `frameworks/${framework}/root`, destination: rootDestination },
+        { folder: `frameworks/${framework}`, destination: appDestination },
+      ]
+      if (monorepo) {
+        templateEntries.push({ folder: 'monorepo', destination: rootDestination })
+        if (hasRootTsFiles) templateEntries.push({ folder: 'monorepo/tsconfig', destination: rootDestination })
+        if (tailwindcss) templateEntries.push({ folder: 'monorepo/tailwindcss', destination: rootDestination })
+        if (tools.has('varlock')) templateEntries.push({ folder: 'monorepo/varlock', destination: rootDestination })
+      }
+      for (const feature of selected) {
+        templateEntries.push({
+          folder: `features/${feature.name}`,
+          destination: feature.scope === 'app' ? appDestination : rootDestination,
+        })
+      }
+      if (framework === 'nextjs' && tailwindcss) {
+        templateEntries.push({ folder: 'features/tailwindcss/nextjs', destination: appDestination })
+      }
+
+      for (const { folder, destination: targetDestination } of templateEntries) {
         const templateBase = `../src/${folder}/templates`
         actions.push({
           type: 'addMany',
           base: templateBase,
           templateFiles: `${templateBase}/**/*.hbs`,
-          destination: '{{{staging}}}',
+          destination: targetDestination,
           globOptions: { dot: true },
           data: {
             checks: selected.filter((feature) => feature.preCommit),
+            monorepo,
+            scope,
+            scopeWord,
+            hasRootTsFiles,
+            uiImportBeforeTanstack,
             nextjs: framework === 'nextjs',
             tanstackStart: framework === 'tanstack-start',
             oxlint: tools.has('oxlint'),
@@ -57,23 +115,45 @@ function registerProject(plop: NodePlopAPI) {
         })
       }
       actions.push(async () => {
-        const manifest = await mergePackageJson(staging, selected)
-        await configureWorkspace(staging, tools.has('lefthook'), manifest.dependencies?.['@varlock/nextjs-integration'])
+        if (monorepo) {
+          const { web, catalog } = await mergeMonorepoPackageJsons(staging, selected)
+          await configureWorkspace(
+            staging,
+            tools.has('lefthook'),
+            web.dependencies?.['@varlock/nextjs-integration'],
+            catalog,
+          )
+        } else {
+          const manifest = await mergePackageJson(staging, selected)
+          await configureWorkspace(
+            staging,
+            tools.has('lefthook'),
+            manifest.dependencies?.['@varlock/nextjs-integration'],
+          )
+        }
         writeProjectFiles(staging, destination)
         return 'Project files created'
       })
       const pnpmCommands: SetupCommand[] = [['pnpm', 'install']]
       if (tools.has('varlock')) pnpmCommands.push(['pnpm', 'run', 'env:generate'])
       if (framework === 'tanstack-start') pnpmCommands.push(['pnpm', 'build'])
-      if (framework === 'nextjs') pnpmCommands.push(['pnpm', 'exec', 'next', 'typegen'])
+      if (framework === 'nextjs') {
+        pnpmCommands.push(
+          monorepo
+            ? ['pnpm', '--filter', `${scope}/web`, 'exec', 'next', 'typegen']
+            : ['pnpm', 'exec', 'next', 'typegen'],
+        )
+      }
       if (tools.has('oxfmt')) pnpmCommands.push(['pnpm', 'run', 'format'])
       if (git && tools.has('lefthook')) pnpmCommands.push(['pnpm', 'run', 'hooks:install'])
 
-      const commands: SetupCommand[] = []
+      const commands: SetupStep[] = []
       if (git) commands.push(['git', 'init', '--quiet'])
       if (install) {
         actions.push('Installing dependencies with pnpm...')
-        commands.push(...pnpmCommands)
+        const [installCommand, ...postInstallCommands] = pnpmCommands
+        if (installCommand) commands.push(installCommand)
+        commands.push(async () => formatWorkspaceFile(destination), ...postInstallCommands)
       }
       if (git) {
         commands.push(['git', 'add', '--all'], ['git', 'commit', '--quiet', '-m', 'chore: initial commit'])

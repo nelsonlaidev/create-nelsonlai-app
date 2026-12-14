@@ -9,6 +9,13 @@ const withVarlock = varlockNextConfigPlugin()
 {{#if reactCompiler}}
 const config: NextConfig = {
   reactCompiler: true,
+{{#if monorepo}}
+  transpilePackages: ['{{scope}}/ui'],
+{{/if}}
+}
+{{else if monorepo}}
+const config: NextConfig = {
+  transpilePackages: ['{{scope}}/ui'],
 }
 {{else}}
 const config: NextConfig = {}
