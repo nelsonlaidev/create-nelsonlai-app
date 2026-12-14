@@ -1,10 +1,14 @@
 core:changelogs:
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Resolve the latest dependency versions when creating a project\n\nThe CLI now looks up the `latest` tag for each selected dependency on npm and writes exact versions to the generated `package.json`. TypeScript stays on 6.0.x.\n\nCreating a project requires network access even with `--no-install`. Set `npm_config_registry` to use a different registry.\n"
-    filename: resolve-latest-dependencies.md
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Respect pnpm's default minimum release age\n\nWhen a dependency's `latest` version is less than 24 hours old, the CLI now selects the highest eligible earlier version. This prevents the CLI from pinning versions that pnpm 12 would reject during installation.\n"
+    filename: minimum-release-age.md
+    v: 0.0.0
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Add a monorepo scaffolding option\n\nAdd `--monorepo` / `--no-monorepo` and `--scope <name>` options (default `@repo`) along with corresponding interactive prompts to scaffold a pnpm and Turborepo monorepo for Next.js or TanStack Start.\n\nMonorepo projects include `apps/web`, a shared `packages/ui` workspace exporting `Button` and `Counter` components (plus base styles when Tailwind CSS is enabled), `turbo.json`, and a pnpm `catalog:` for shared dependencies in `pnpm-workspace.yaml`.\n"
+    filename: monorepo-option.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - resolve-latest-dependencies.md
+      - minimum-release-age.md
+      - monorepo-option.md
     id: npm:create-nelsonlai-app
     updated: true
 npm:packages:

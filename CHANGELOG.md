@@ -1,3 +1,15 @@
+## create-nelsonlai-app@0.4.0
+
+### Respect pnpm's default minimum release age
+
+When a dependency's `latest` version is less than 24 hours old, the CLI now selects the highest eligible earlier version. This prevents the CLI from pinning versions that pnpm 12 would reject during installation.
+
+### Add a monorepo scaffolding option
+
+Add `--monorepo` / `--no-monorepo` and `--scope <name>` options (default `@repo`) along with corresponding interactive prompts to scaffold a pnpm and Turborepo monorepo for Next.js or TanStack Start.
+
+Monorepo projects include `apps/web`, a shared `packages/ui` workspace exporting `Button` and `Counter` components (plus base styles when Tailwind CSS is enabled), `turbo.json`, and a pnpm `catalog:` for shared dependencies in `pnpm-workspace.yaml`.
+
 ## create-nelsonlai-app@0.3.0
 
 ### Resolve the latest dependency versions when creating a project
