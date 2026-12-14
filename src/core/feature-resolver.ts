@@ -17,6 +17,7 @@ export type Framework = (typeof frameworks)[number]
 export type Feature = {
   name: string
   description: string
+  scope: 'root' | 'app'
   frameworks: readonly Framework[]
   checked: boolean
   packageType?: 'module'
@@ -25,8 +26,10 @@ export type Feature = {
   additionalPackages?: (
     framework: Framework,
     selected: readonly string[],
+    monorepo: boolean,
   ) => Pick<Feature, 'dependencies' | 'devDependencies'> | undefined
   scripts?: Record<string, string>
+  monorepoRootScripts?: Record<string, string>
   conflicts?: readonly string[]
   preCommit?: { glob: string; run: string }
   vscodeExtension?: string
@@ -49,7 +52,7 @@ export const features: Feature[] = [
 
 export const defaultFeatureNames = features.filter(({ checked }) => checked).map(({ name }) => name)
 
-export function resolveFeatures(framework: Framework, names: string[]): Feature[] {
+export function resolveFeatures(framework: Framework, names: string[], monorepo = false): Feature[] {
   if (!frameworks.includes(framework)) throw new Error(`Unknown framework: ${framework}`)
   return [...new Set(names)].map((name) => {
     const feature = features.find((item) => item.name === name)
@@ -57,7 +60,7 @@ export function resolveFeatures(framework: Framework, names: string[]): Feature[
     if (!feature.frameworks.includes(framework)) throw new Error(`${name} does not support ${framework}.`)
     const conflict = feature.conflicts?.find((other) => names.includes(other))
     if (conflict) throw new Error(`${name} conflicts with ${conflict}.`)
-    const packages = feature.additionalPackages?.(framework, names)
+    const packages = feature.additionalPackages?.(framework, names, monorepo)
     if (!packages) return feature
     return {
       ...feature,

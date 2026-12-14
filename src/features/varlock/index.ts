@@ -4,6 +4,7 @@ export const varlock: Feature = {
   name: 'varlock',
   vscodeExtension: 'varlock.env-spec-language',
   description: 'Validate environment variables against a schema',
+  scope: 'app',
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
   dependencies: { varlock: 'latest' },
@@ -18,4 +19,5 @@ export const varlock: Feature = {
     }
   },
   scripts: { 'env:check': 'varlock load', 'env:generate': 'varlock codegen' },
+  monorepoRootScripts: { 'env:check': 'turbo run env:check', 'env:generate': 'turbo run env:generate' },
 }

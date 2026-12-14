@@ -12,14 +12,87 @@ export type PackageManifest = Pick<Feature, 'dependencies' | 'devDependencies' |
   packageManager?: string
 }
 
+const monorepoCatalogPackages = new Set([
+  '@nelsonlaidev/typescript-config',
+  '@types/node',
+  '@types/react',
+  'react',
+  'tailwindcss',
+  'typescript',
+  'varlock',
+  'vite',
+])
+
+async function readManifest(file: string): Promise<PackageManifest> {
+  return JSON.parse(await readFile(file, 'utf-8')) as PackageManifest
+}
+
 export async function mergePackageJson(directory: string, features: Feature[]) {
   const file = path.join(directory, 'package.json')
-  const manifest = JSON.parse(await readFile(file, 'utf-8')) as PackageManifest
-  manifest.engines ??= {}
-  manifest.engines.node ??= '>=24.15.0'
-  manifest.packageManager ??= generatorPackage.packageManager
-  manifest.scripts ??= {}
-  manifest.scripts.typecheck ??= 'tsc --noEmit'
+  const manifest = await readManifest(file)
+  applyFeatures(manifest, features, { rootMetadata: true, defaultTypecheck: true })
+  await resolveManifestVersions([manifest])
+  await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`)
+  return manifest
+}
+
+export async function mergeMonorepoPackageJsons(directory: string, features: Feature[]) {
+  const rootFile = path.join(directory, 'package.json')
+  const webFile = path.join(directory, 'apps/web/package.json')
+  const uiFile = path.join(directory, 'packages/ui/package.json')
+
+  const [root, web, ui] = await Promise.all([readManifest(rootFile), readManifest(webFile), readManifest(uiFile)])
+
+  const rootFeatures = features.filter(({ scope }) => scope === 'root')
+  const appFeatures = features.filter(({ scope }) => scope === 'app')
+
+  applyFeatures(root, rootFeatures, { rootMetadata: true })
+  for (const feature of appFeatures) {
+    mergeField(root, 'scripts', feature.monorepoRootScripts, feature.name)
+  }
+  applyFeatures(web, appFeatures, { defaultTypecheck: true })
+
+  const catalog = await resolveManifestVersions([root, web, ui], monorepoCatalogPackages)
+
+  await Promise.all([
+    writeFile(rootFile, `${JSON.stringify(root, null, 2)}\n`),
+    writeFile(webFile, `${JSON.stringify(web, null, 2)}\n`),
+    writeFile(uiFile, `${JSON.stringify(ui, null, 2)}\n`),
+  ])
+
+  return { root, web, ui, catalog }
+}
+
+function mergeField(
+  manifest: PackageManifest,
+  field: 'dependencies' | 'devDependencies' | 'scripts',
+  entries: Record<string, string> | undefined,
+  featureName: string,
+) {
+  if (!entries) return
+  const target = (manifest[field] ??= {})
+  for (const [key, value] of Object.entries(entries)) {
+    if (Object.hasOwn(target, key) && target[key] !== value) {
+      throw new Error(`Cannot add ${featureName}: package.json already defines ${field}.${key}.`)
+    }
+    target[key] = value
+  }
+}
+
+function applyFeatures(
+  manifest: PackageManifest,
+  features: Feature[],
+  options: { rootMetadata?: boolean; defaultTypecheck?: boolean } = {},
+) {
+  if (options.rootMetadata) {
+    manifest.engines ??= {}
+    manifest.engines.node ??= '>=24.15.0'
+    manifest.packageManager ??= generatorPackage.packageManager
+  }
+  if (options.defaultTypecheck) {
+    manifest.scripts ??= {}
+    manifest.scripts.typecheck ??= 'tsc --noEmit'
+  }
   for (const feature of features) {
     if (feature.packageType) {
       if (manifest.type && manifest.type !== feature.packageType) {
@@ -28,29 +101,66 @@ export async function mergePackageJson(directory: string, features: Feature[]) {
       manifest.type = feature.packageType
     }
     for (const field of ['dependencies', 'devDependencies', 'scripts'] as const) {
-      for (const [key, value] of Object.entries(feature[field] ?? {})) {
-        const entries = (manifest[field] ??= {})
-        if (Object.hasOwn(entries, key) && entries[key] !== value) {
-          throw new Error(`Cannot add ${feature.name}: package.json already defines ${field}.${key}.`)
+      mergeField(manifest, field, feature[field], feature.name)
+    }
+  }
+}
+
+async function resolveManifestVersions(manifests: PackageManifest[], catalogPackages?: ReadonlySet<string>) {
+  const entries = manifests.flatMap((manifest) =>
+    (['dependencies', 'devDependencies'] as const).flatMap((field) => {
+      const dependencies = manifest[field]
+      return dependencies ? [dependencies] : []
+    }),
+  )
+  const catalog: Record<string, string> = {}
+  const toResolve = new Set<string>()
+
+  for (const dependencies of entries) {
+    for (const [name, value] of Object.entries(dependencies)) {
+      if (catalogPackages?.has(name)) {
+        if (value !== 'latest' && value !== 'catalog:') {
+          if (Object.hasOwn(catalog, name) && catalog[name] !== value) {
+            throw new Error(`Conflicting catalog versions for ${name}: ${catalog[name]} and ${value}.`)
+          }
+          catalog[name] = value
         }
-        entries[key] = value
+      } else if (value === 'latest') {
+        toResolve.add(name)
       }
     }
   }
-  const packages = [manifest.dependencies, manifest.devDependencies]
-  const names = new Set(
-    packages.flatMap((entries) => Object.keys(entries ?? {}).filter((name) => entries?.[name] === 'latest')),
-  )
-  await Promise.all(
-    [...names].map(async (name) => {
-      const version = await resolveLatestVersion(name)
-      for (const entries of packages) {
-        if (entries?.[name] === 'latest') entries[name] = version
+
+  if (catalogPackages) {
+    for (const dependencies of entries) {
+      for (const name of Object.keys(dependencies)) {
+        if (catalogPackages.has(name) && !Object.hasOwn(catalog, name)) {
+          toResolve.add(name)
+        }
       }
-    }),
+    }
+  }
+
+  const resolved = new Map(
+    await Promise.all([...toResolve].map(async (name) => [name, await resolveLatestVersion(name)] as const)),
   )
-  await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`)
-  return manifest
+
+  for (const dependencies of entries) {
+    for (const [name, value] of Object.entries(dependencies)) {
+      if (catalogPackages?.has(name)) {
+        if (!Object.hasOwn(catalog, name)) {
+          const version = resolved.get(name)
+          if (version) catalog[name] = version
+        }
+        dependencies[name] = 'catalog:'
+      } else if (value === 'latest') {
+        const version = resolved.get(name)
+        if (version) dependencies[name] = version
+      }
+    }
+  }
+
+  return Object.fromEntries(Object.entries(catalog).toSorted(([a], [b]) => a.localeCompare(b)))
 }
 
 async function resolveLatestVersion(name: string) {

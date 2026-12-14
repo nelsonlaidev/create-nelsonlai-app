@@ -1,0 +1,20 @@
+packages:
+{{#if monorepo}}
+  - apps/*
+  - packages/*
+{{else}}
+  - .
+{{/if}}
+
+allowBuilds:
+{{#if tanstackStart}}
+  esbuild: true
+{{/if}}
+{{#if tailwindcss}}
+  lightningcss: true
+{{/if}}
+{{#if nextjs}}
+  sharp: true
+{{/if}}
+
+saveExact: true

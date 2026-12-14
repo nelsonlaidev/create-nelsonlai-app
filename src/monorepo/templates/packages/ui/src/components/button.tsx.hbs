@@ -1,0 +1,7 @@
+type ButtonProps = React.ComponentProps<'button'>
+
+export function Button(props: ButtonProps) {
+  const { type = 'button', ...rest } = props
+
+  return <button type={type} {...rest} />
+}

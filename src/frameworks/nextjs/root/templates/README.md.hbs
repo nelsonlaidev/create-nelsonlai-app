@@ -10,9 +10,15 @@ pnpm env:generate
 pnpm dev
 ```
 
+{{#if monorepo}}
+Edit `apps/web/src/app/page.tsx` to change the homepage, `apps/web/src/app/layout.tsx` to change the root layout, and `packages/ui` (`{{scope}}/ui`) for shared components.
+
+Next.js generates route types during development and builds. To check a fresh clone before starting the development server, run `pnpm --filter {{scope}}/web exec next typegen` and then `pnpm typecheck`.
+{{else}}
 Edit `src/app/page.tsx` to change the homepage and `src/app/layout.tsx` to change the root layout.
 
 Next.js generates route types during development and builds. To check a fresh clone before starting the development server, run `pnpm exec next typegen` and then `pnpm typecheck`.
+{{/if}}
 {{#if knip}}
 
 Run `pnpm knip` to find unused files, exports, and dependencies.

@@ -28,6 +28,12 @@
     "*.css": "tailwindcss"
   },
   "tailwindCSS.classFunctions": ["cva", "cn"],
+{{#if monorepo}}
+  "tailwindCSS.experimental.configFile": {
+    "apps/web/{{tailwindStylesheet}}": "apps/web/src/**",
+    "packages/ui/src/styles/globals.css": "packages/ui/src/**"
+  },
+{{/if}}
 
 {{/if}}
   "js/ts.tsdk.promptToUseWorkspaceVersion": true,

@@ -1,9 +1,28 @@
+{{#if monorepo}}
+{{#if uiImportBeforeTanstack}}
+import { Counter } from '{{scope}}/ui/components/counter'
 import { createFileRoute } from '@tanstack/react-router'
+{{else}}
+import { createFileRoute } from '@tanstack/react-router'
+import { Counter } from '{{scope}}/ui/components/counter'
+{{/if}}
+{{else}}
+import { createFileRoute } from '@tanstack/react-router'
+{{/if}}
 
 export const Route = createFileRoute('/_main/')({
   component: RouteComponent,
 })
 
 function RouteComponent() {
+{{#if monorepo}}
+  return (
+    <div>
+      <h1>{{name}}</h1>
+      <Counter />
+    </div>
+  )
+{{else}}
   return <h1>{{name}}</h1>
+{{/if}}
 }

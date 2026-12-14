@@ -1,3 +1,13 @@
+{{#if monorepo}}
+# Next.js
+.next/
+next-env.d.ts
+{{#if varlock}}
+
+# Varlock
+src/env.ts
+{{/if}}
+{{else}}
 # Dependencies
 node_modules/
 
@@ -19,3 +29,4 @@ next-env.d.ts
 
 # Miscellaneous
 .DS_Store
+{{/if}}
