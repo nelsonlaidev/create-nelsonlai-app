@@ -2,24 +2,66 @@ import type { CompilerOptions } from 'typescript'
 import type { PackageManifest } from '@/actions/merge-package-json'
 import type { ProjectAnswers } from '@/prompts/project'
 
+import { once } from 'node:events'
 import { mkdir, mkdtempDisposable, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { execa } from 'execa'
 import nodePlop from 'node-plop'
-import { expect, test } from 'vitest'
+import { beforeAll, expect, test, vi } from 'vitest'
 import { parse } from 'yaml'
 
+import { configureWorkspace } from '@/actions/configure-workspace'
 import { mergePackageJson } from '@/actions/merge-package-json'
 import { features, frameworks, resolveFeatures } from '@/core/feature-resolver'
-import { configureLefthook } from '@/features/lefthook'
 import { tailwindStylesheets } from '@/features/tailwindcss'
 
 import generatorPackage from '../package.json' with { type: 'json' }
 
 const bin = fileURLToPath(new URL(`../${generatorPackage.bin['create-nelsonlai-app']}`, import.meta.url))
+
+function expectDependencyVersions(manifest: Required<PackageManifest>) {
+  const { typescript, ...devDependencies } = manifest.devDependencies
+  expect(typescript).toMatch(/^6\.0\.\d+$/)
+  for (const [name, version] of Object.entries({ ...manifest.dependencies, ...devDependencies })) {
+    expect(version).toBe(name === 'nitro' ? '3.1.0-rc.1' : '9.8.7')
+  }
+}
+
+beforeAll(async () => {
+  const registry = createServer((request, response) => {
+    const url = request.url ?? ''
+    if (!/^\/(?:@[\w-]+%2f)?[\w.-]+\/latest$/i.test(url) || url === '/missing/latest') {
+      response.writeHead(404).end()
+      return
+    }
+    let version = '9.8.7'
+    if (url === '/nitro/latest') version = '3.1.0-rc.1'
+    if (url === '/invalid/latest') version = 'latest'
+    response.end(JSON.stringify({ version }))
+  })
+  registry.listen(0, '127.0.0.1')
+  await once(registry, 'listening')
+  const address = registry.address()
+  if (!address || typeof address === 'string') throw new Error('Missing registry address.')
+  vi.stubEnv('npm_config_registry', `http://127.0.0.1:${address.port}/`)
+  return async () => {
+    vi.unstubAllEnvs()
+    await registry[Symbol.asyncDispose]()
+  }
+})
+
+test.each(['missing', 'invalid'])('a %s registry version leaves the manifest intact', async (name) => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-registry-'))
+  const file = path.join(dir.path, 'package.json')
+  const original = JSON.stringify({ dependencies: { [name]: 'latest' } })
+  await writeFile(file, original)
+  await expect(mergePackageJson(dir.path, [])).rejects.toThrow(`Cannot resolve ${name}@latest`)
+  expect(await readFile(file, 'utf-8')).toBe(original)
+})
 
 test('the CLI handles help and argument errors before prompting or creating files', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-args-'))
@@ -95,7 +137,7 @@ test('selected features preserve framework scripts, packages, and metadata', asy
       typecheck: 'tsc --noEmit',
       ...oxlint?.scripts,
     },
-    devDependencies: oxlint?.devDependencies,
+    devDependencies: Object.fromEntries(Object.keys(oxlint?.devDependencies ?? {}).map((name) => [name, '9.8.7'])),
   })
 })
 
@@ -125,6 +167,7 @@ test.each(featureSelections)(
       await readFile(path.join(project, 'package.json'), 'utf-8'),
     ) as Required<PackageManifest>
 
+    expectDependencyVersions(manifest)
     expect(manifest.engines.node).toBe('>=24.15.0')
     expect(manifest.packageManager).toBe(generatorPackage.packageManager)
 
@@ -136,7 +179,7 @@ test.each(featureSelections)(
     expect(manifest.scripts.typecheck).toBe('tsc --noEmit')
     expect(manifest.scripts.knip).toBe(knip ? 'knip' : undefined)
     expect(manifest.scripts['hooks:install']).toBe(defaults ? 'lefthook install' : undefined)
-    expect(manifest.devDependencies.knip).toBe(knip ? generatorPackage.devDependencies.knip : undefined)
+    expect(manifest.devDependencies.knip).toBe(knip ? '9.8.7' : undefined)
     expect(files.has('knip.config.ts')).toBe(knip)
     expect(files.has('.github/workflows/ci.yml')).toBe(defaults)
 
@@ -208,6 +251,7 @@ test.each(featureSelections)(
     ) as Required<PackageManifest>
 
     expect(manifest.name).toBe(name)
+    expectDependencyVersions(manifest)
     expect(manifest.engines.node).toBe('>=24.15.0')
     expect(manifest.packageManager).toBe(generatorPackage.packageManager)
 
@@ -216,18 +260,11 @@ test.each(featureSelections)(
     expect(manifest.scripts.typecheck).toBe('tsc --noEmit')
     expect(manifest.scripts.knip).toBe(knip ? 'knip' : undefined)
     expect(manifest.scripts['hooks:install']).toBe(defaults ? 'lefthook install' : undefined)
-    expect(manifest.devDependencies.knip).toBe(knip ? generatorPackage.devDependencies.knip : undefined)
+    expect(manifest.devDependencies.knip).toBe(knip ? '9.8.7' : undefined)
 
     expect(manifest).not.toHaveProperty('imports')
     expect(manifest).not.toHaveProperty('pnpm')
 
-    expect(manifest.devDependencies.typescript).toMatch(/^6\.0\.\d+$/)
-    for (const version of Object.values({
-      ...manifest.dependencies,
-      ...manifest.devDependencies,
-    })) {
-      expect(version).toMatch(/^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/)
-    }
     expect(manifest.devDependencies['@nelsonlaidev/typescript-config']).toBeTruthy()
     for (const dependency of [
       '@tanstack/devtools-vite',
@@ -258,7 +295,7 @@ test.each(featureSelections)(
     expect(rootRoute).toContain('<TanStackRouterDevtoolsPanel />')
 
     expect(config).toContain(reactCompiler ? 'viteReact({ compiler: true })' : 'viteReact()')
-    expect(manifest.devDependencies['oxc-transform-react']).toBe(reactCompiler ? '0.156.0' : undefined)
+    expect(manifest.devDependencies['oxc-transform-react']).toBe(reactCompiler ? '9.8.7' : undefined)
     for (const dependency of [
       'babel-plugin-react-compiler',
       '@babel/core',
@@ -472,7 +509,7 @@ test('Lefthook keeps existing pnpm build settings', async () => {
   const file = path.join(dir.path, 'pnpm-workspace.yaml')
   await writeFile(file, 'packages: [.]\nallowBuilds:\n  esbuild: true\n')
 
-  await configureLefthook(dir.path)
+  await configureWorkspace(dir.path, true)
   expect(parse(await readFile(file, 'utf-8'))).toStrictEqual({
     packages: ['.'],
     allowBuilds: { esbuild: true, lefthook: false },

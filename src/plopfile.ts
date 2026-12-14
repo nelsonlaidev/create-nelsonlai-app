@@ -2,11 +2,11 @@ import type { ActionType, NodePlopAPI } from 'plop'
 import type { SetupCommand } from '@/actions/setup-commands'
 import type { ProjectAnswers } from '@/prompts/project'
 
+import { configureWorkspace } from '@/actions/configure-workspace'
 import { mergePackageJson } from '@/actions/merge-package-json'
 import { formatSetupCommands, runSetupCommands } from '@/actions/setup-commands'
 import { resolveFeatures } from '@/core/feature-resolver'
 import { writeProjectFiles } from '@/core/project-directory'
-import { configureLefthook } from '@/features/lefthook'
 import { tailwindStylesheets } from '@/features/tailwindcss'
 import { projectPrompts } from '@/prompts/project'
 
@@ -57,8 +57,8 @@ function registerProject(plop: NodePlopAPI) {
         })
       }
       actions.push(async () => {
-        await mergePackageJson(staging, selected)
-        if (tools.has('lefthook')) await configureLefthook(staging)
+        const manifest = await mergePackageJson(staging, selected)
+        await configureWorkspace(staging, tools.has('lefthook'), manifest.dependencies?.['@varlock/nextjs-integration'])
         writeProjectFiles(staging, destination)
         return 'Project files created'
       })

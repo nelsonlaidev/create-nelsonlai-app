@@ -37,5 +37,36 @@ export async function mergePackageJson(directory: string, features: Feature[]) {
       }
     }
   }
+  const packages = [manifest.dependencies, manifest.devDependencies]
+  const names = new Set(
+    packages.flatMap((entries) => Object.keys(entries ?? {}).filter((name) => entries?.[name] === 'latest')),
+  )
+  await Promise.all(
+    [...names].map(async (name) => {
+      const version = await resolveLatestVersion(name)
+      for (const entries of packages) {
+        if (entries?.[name] === 'latest') entries[name] = version
+      }
+    }),
+  )
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`)
+  return manifest
+}
+
+async function resolveLatestVersion(name: string) {
+  const registry = process.env.npm_config_registry ?? 'https://registry.npmjs.org'
+  try {
+    const response = await fetch(`${registry.replace(/\/$/, '')}/${name.replace('/', '%2f')}/latest`, {
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const { version } = (await response.json()) as { version?: unknown }
+    const exactVersion = /^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?(?:\+[a-z0-9.-]+)?$/i
+    if (typeof version !== 'string' || !exactVersion.test(version)) {
+      throw new Error('Expected an exact version from the registry.')
+    }
+    return version
+  } catch (error) {
+    throw new Error(`Cannot resolve ${name}@latest: ${String(error)}`, { cause: error })
+  }
 }

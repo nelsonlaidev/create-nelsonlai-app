@@ -11,14 +11,14 @@ export const tailwindcss: Feature = {
   description: 'Style the app with Tailwind CSS',
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
-  devDependencies: { tailwindcss: '4.3.5' },
+  devDependencies: { tailwindcss: 'latest' },
   additionalPackages: (framework): Pick<Feature, 'devDependencies'> => {
     switch (framework) {
       case 'nextjs': {
-        return { devDependencies: { '@tailwindcss/postcss': '4.3.5' } }
+        return { devDependencies: { '@tailwindcss/postcss': 'latest' } }
       }
       case 'tanstack-start': {
-        return { devDependencies: { '@tailwindcss/vite': '4.3.5' } }
+        return { devDependencies: { '@tailwindcss/vite': 'latest' } }
       }
     }
   },

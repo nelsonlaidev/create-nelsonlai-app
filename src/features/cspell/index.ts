@@ -6,7 +6,7 @@ export const cspell: Feature = {
   description: 'Check spelling in source and documentation',
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
-  devDependencies: { cspell: '10.6.0' },
+  devDependencies: { cspell: 'latest' },
   scripts: { spellcheck: 'cspell lint --no-progress' },
   preCommit: {
     glob: '**/*',

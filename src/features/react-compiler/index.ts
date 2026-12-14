@@ -8,10 +8,10 @@ export const reactCompiler: Feature = {
   additionalPackages: (framework): Pick<Feature, 'devDependencies'> => {
     switch (framework) {
       case 'nextjs': {
-        return { devDependencies: { 'babel-plugin-react-compiler': '1.0.0' } }
+        return { devDependencies: { 'babel-plugin-react-compiler': 'latest' } }
       }
       case 'tanstack-start': {
-        return { devDependencies: { 'oxc-transform-react': '0.156.0' } }
+        return { devDependencies: { 'oxc-transform-react': 'latest' } }
       }
     }
   },
