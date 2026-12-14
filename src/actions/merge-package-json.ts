@@ -3,6 +3,8 @@ import type { Feature } from '@/core/feature-resolver'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import { maxSatisfying, valid } from 'semver'
+
 import generatorPackage from '../../package.json' with { type: 'json' }
 
 export type PackageManifest = Pick<Feature, 'dependencies' | 'devDependencies' | 'scripts'> & {
@@ -141,8 +143,10 @@ async function resolveManifestVersions(manifests: PackageManifest[], catalogPack
     }
   }
 
+  // Match pnpm 12’s default minimumReleaseAge across the entire project.
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000
   const resolved = new Map(
-    await Promise.all([...toResolve].map(async (name) => [name, await resolveLatestVersion(name)] as const)),
+    await Promise.all([...toResolve].map(async (name) => [name, await resolveLatestVersion(name, cutoff)] as const)),
   )
 
   for (const dependencies of entries) {
@@ -163,19 +167,30 @@ async function resolveManifestVersions(manifests: PackageManifest[], catalogPack
   return Object.fromEntries(Object.entries(catalog).toSorted(([a], [b]) => a.localeCompare(b)))
 }
 
-async function resolveLatestVersion(name: string) {
+async function resolveLatestVersion(name: string, cutoff: number) {
   const registry = process.env.npm_config_registry ?? 'https://registry.npmjs.org'
   try {
-    const response = await fetch(`${registry.replace(/\/$/, '')}/${name.replace('/', '%2f')}/latest`, {
+    const response = await fetch(`${registry.replace(/\/$/, '')}/${name.replace('/', '%2f')}`, {
       signal: AbortSignal.timeout(15_000),
     })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const { version } = (await response.json()) as { version?: unknown }
-    const exactVersion = /^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?(?:\+[a-z0-9.-]+)?$/i
-    if (typeof version !== 'string' || !exactVersion.test(version)) {
-      throw new Error('Expected an exact version from the registry.')
+    const metadata = (await response.json()) as {
+      'dist-tags'?: { latest?: string }
+      versions?: Record<string, unknown>
+      time?: Record<string, string>
     }
-    return version
+    const latest = metadata['dist-tags']?.latest
+    if (!latest || !valid(latest)) throw new Error('Expected an exact version from the registry.')
+
+    const eligible = Object.keys(metadata.versions ?? {}).filter((version) => {
+      const published = metadata.time?.[version]
+      return typeof published === 'string' && Date.parse(published) <= cutoff
+    })
+    if (eligible.includes(latest)) return latest
+
+    const fallback = maxSatisfying(eligible, `<${latest}`)
+    if (!fallback) throw new Error('No eligible version has been published for at least 24 hours.')
+    return fallback
   } catch (error) {
     throw new Error(`Cannot resolve ${name}@latest: ${String(error)}`, { cause: error })
   }

@@ -35,14 +35,27 @@ function expectDependencyVersions(manifest: Required<PackageManifest>) {
 beforeAll(async () => {
   const registry = createServer((request, response) => {
     const url = request.url ?? ''
-    if (!/^\/(?:@[\w-]+%2f)?[\w.-]+\/latest$/i.test(url) || url === '/missing/latest') {
+    if (!/^\/(?:@[\w-]+%2f)?[\w.-]+$/i.test(url) || url === '/missing') {
       response.writeHead(404).end()
       return
     }
-    let version = '9.8.7'
-    if (url === '/nitro/latest') version = '3.1.0-rc.1'
-    if (url === '/invalid/latest') version = 'latest'
-    response.end(JSON.stringify({ version }))
+    const old = '2020-01-01T00:00:00Z'
+    const recent = new Date(Date.now() - 23 * 60 * 60 * 1000).toISOString()
+    let latest = '9.8.7'
+    if (url === '/nitro') latest = '3.1.0-rc.1'
+    if (url === '/invalid') latest = 'latest'
+    const time: Record<string, string> = {}
+    if (url !== '/undated') time[latest] = url === '/recent' ? recent : old
+    if (url === '/react') {
+      latest = '9.10.0'
+      time[latest] = recent
+      time['9.9.0'] = recent
+      time['9.9.0-beta.1'] = old
+      time['9.8.6'] = old
+    }
+    const versions = Object.fromEntries(Object.keys(time).map((version) => [version, { version }]))
+    versions[latest] = { version: latest }
+    response.end(JSON.stringify({ 'dist-tags': { latest }, time, versions }))
   })
   registry.listen(0, '127.0.0.1')
   await once(registry, 'listening')
@@ -55,14 +68,17 @@ beforeAll(async () => {
   }
 })
 
-test.each(['missing', 'invalid'])('a %s registry version leaves the manifest intact', async (name) => {
-  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-registry-'))
-  const file = path.join(dir.path, 'package.json')
-  const original = JSON.stringify({ dependencies: { [name]: 'latest' } })
-  await writeFile(file, original)
-  await expect(mergePackageJson(dir.path, [])).rejects.toThrow(`Cannot resolve ${name}@latest`)
-  expect(await readFile(file, 'utf-8')).toBe(original)
-})
+test.each(['missing', 'invalid', 'recent', 'undated'])(
+  'a %s registry version leaves the manifest intact',
+  async (name) => {
+    await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-registry-'))
+    const file = path.join(dir.path, 'package.json')
+    const original = JSON.stringify({ dependencies: { [name]: 'latest' } })
+    await writeFile(file, original)
+    await expect(mergePackageJson(dir.path, [])).rejects.toThrow(`Cannot resolve ${name}@latest`)
+    expect(await readFile(file, 'utf-8')).toBe(original)
+  },
+)
 
 test('the CLI handles help and argument errors before prompting or creating files', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-args-'))
