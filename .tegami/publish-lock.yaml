@@ -1,14 +1,10 @@
 core:changelogs:
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Add TanStack Devtools to TanStack Start template\n\nInclude `@tanstack/devtools-vite`, `@tanstack/react-devtools`, and `@tanstack/react-router-devtools` in `devDependencies`, enable `devtools()` in `vite.config.ts`, and render `<TanStackDevtools />` with `TanStackRouterDevtoolsPanel` in `src/routes/__root.tsx`.\n"
-    filename: tanstack-start-devtools.md
-    v: 0.0.0
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Add Nitro Vite plugin to TanStack Start template\n\nInclude `nitro` in `dependencies` and enable `nitro()` from `nitro/vite` in the generated TanStack Start `vite.config.ts` template.\n"
-    filename: tanstack-start-nitro.md
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Resolve the latest dependency versions when creating a project\n\nThe CLI now looks up the `latest` tag for each selected dependency on npm and writes exact versions to the generated `package.json`. TypeScript stays on 6.0.x.\n\nCreating a project requires network access even with `--no-install`. Set `npm_config_registry` to use a different registry.\n"
+    filename: resolve-latest-dependencies.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - tanstack-start-devtools.md
-      - tanstack-start-nitro.md
+      - resolve-latest-dependencies.md
     id: npm:create-nelsonlai-app
     updated: true
 npm:packages:
