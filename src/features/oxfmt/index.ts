@@ -7,7 +7,7 @@ export const oxfmt: Feature = {
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
   packageType: 'module',
-  devDependencies: { '@nelsonlaidev/oxfmt-config': '0.3.1', oxfmt: '0.80.0' },
+  devDependencies: { '@nelsonlaidev/oxfmt-config': 'latest', oxfmt: 'latest' },
   scripts: { format: 'oxfmt', 'format:check': 'oxfmt --check' },
   preCommit: {
     glob: '**/*',

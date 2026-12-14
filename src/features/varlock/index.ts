@@ -6,14 +6,14 @@ export const varlock: Feature = {
   description: 'Validate environment variables against a schema',
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
-  dependencies: { varlock: '1.25.0' },
+  dependencies: { varlock: 'latest' },
   additionalPackages: (framework) => {
     switch (framework) {
       case 'nextjs': {
-        return { dependencies: { '@varlock/nextjs-integration': '2.0.1' } }
+        return { dependencies: { '@varlock/nextjs-integration': 'latest' } }
       }
       case 'tanstack-start': {
-        return { devDependencies: { '@varlock/vite-integration': '1.5.6' } }
+        return { devDependencies: { '@varlock/vite-integration': 'latest' } }
       }
     }
   },

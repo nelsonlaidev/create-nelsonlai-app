@@ -5,6 +5,6 @@ export const knip: Feature = {
   description: 'Find unused files, exports, and dependencies',
   frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
-  devDependencies: { knip: '6.49.0' },
+  devDependencies: { knip: 'latest' },
   scripts: { knip: 'knip' },
 }

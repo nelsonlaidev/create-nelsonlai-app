@@ -8,15 +8,15 @@ export const oxlint: Feature = {
   checked: true,
   packageType: 'module',
   devDependencies: {
-    '@eslint-react/eslint-plugin': '5.30.7',
-    '@nelsonlaidev/oxlint-config': '1.3.1',
-    'eslint-plugin-react-hooks': '7.1.1',
-    oxlint: '1.95.0',
-    'oxlint-tsgolint': '7.0.2009',
+    '@eslint-react/eslint-plugin': 'latest',
+    '@nelsonlaidev/oxlint-config': 'latest',
+    'eslint-plugin-react-hooks': 'latest',
+    oxlint: 'latest',
+    'oxlint-tsgolint': 'latest',
   },
   additionalPackages: (_framework, selected) =>
     selected.includes('tailwindcss')
-      ? { devDependencies: { 'eslint-plugin-better-tailwindcss': '4.11.0' } }
+      ? { devDependencies: { 'eslint-plugin-better-tailwindcss': 'latest' } }
       : undefined,
   scripts: { lint: 'oxlint', 'lint:fix': 'oxlint --fix' },
   preCommit: {
