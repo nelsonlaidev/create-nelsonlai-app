@@ -17,8 +17,6 @@ cd my-app
 pnpm dev
 ```
 
-The CLI looks up each selected dependency's `latest` tag on npm and writes exact versions to `package.json` (or `pnpm-workspace.yaml`'s `catalog:` in monorepo mode). TypeScript stays on 6.0.x. Version lookup requires network access even with `--no-install`. Set `npm_config_registry` to use a different registry.
-
 Use `.` in place of `my-app` to create the project in the current directory. The directory must be empty.
 
 ### Noninteractive usage
