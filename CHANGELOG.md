@@ -1,3 +1,15 @@
+## create-nelsonlai-app@0.5.0
+
+### Add Cloudflare Workers runtime option for TanStack Start
+
+Add a `--runtime <name>` CLI option (`nitro` or `cloudflare`, defaulting to `nitro`) and an interactive Runtime prompt when scaffolding TanStack Start apps (single-package or monorepo).
+
+Cloudflare Workers projects configure `cf` (`cloudflare.config.ts`), `@cloudflare/vite-plugin`, `workerd` build approval, Node.js `>=24.22.0`, `.cloudflare/types` in `tsconfig.json`, and `src/env.public.ts` with `.env.example` and Zod for public `VITE_*` environment variables. `varlock` is scoped to the Nitro runtime for now.
+
+### Allow Lefthook build scripts by default
+
+Set `allowBuilds.lefthook` to `true` in the generated `pnpm-workspace.yaml` when the Lefthook feature is enabled.
+
 ## create-nelsonlai-app@0.4.0
 
 ### Respect pnpm's default minimum release age
