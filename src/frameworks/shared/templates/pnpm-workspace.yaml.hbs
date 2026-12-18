@@ -16,5 +16,8 @@ allowBuilds:
 {{#if nextjs}}
   sharp: true
 {{/if}}
+{{#if cloudflare}}
+  workerd: true
+{{/if}}
 
 saveExact: true

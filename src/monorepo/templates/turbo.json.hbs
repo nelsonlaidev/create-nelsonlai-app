@@ -10,11 +10,13 @@
     },
     "{{scope}}/web#build": {
       "dependsOn": ["^build"{{#if varlock}}, "env:generate"{{/if}}],
-{{#if varlock}}
+{{#if hasEnvFiles}}
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
 {{/if}}
 {{#if nextjs}}
       "outputs": [".next/**", "!.next/cache/**"]
+{{else if cloudflare}}
+      "outputs": [".cloudflare/output/**", ".cloudflare/types/**"]
 {{else}}
       "outputs": [".output/**"]
 {{/if}}
@@ -27,6 +29,12 @@
     "{{scope}}/web#typecheck": {
       "dependsOn": ["^typecheck"],
       "inputs": ["$TURBO_DEFAULT$", "next-env.d.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"{{#if varlock}}, "src/env.ts"{{/if}}]
+    },
+{{/if}}
+{{#if cloudflare}}
+    "{{scope}}/web#typecheck": {
+      "dependsOn": ["^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", ".cloudflare/types/**/*.d.ts"]
     },
 {{/if}}
 {{#if hasRootTsFiles}}

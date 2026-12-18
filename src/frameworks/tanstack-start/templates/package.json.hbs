@@ -13,11 +13,17 @@
 {{/if}}
     "@tanstack/react-router": "latest",
     "@tanstack/react-start": "latest",
+{{#if nitro}}
     "nitro": "latest",
+{{/if}}
     "react": "latest",
-    "react-dom": "latest"
+    "react-dom": "latest"{{#if cloudflare}},
+    "zod": "latest"{{/if}}
   },
   "devDependencies": {
+{{#if cloudflare}}
+    "@cloudflare/vite-plugin": "latest",
+{{/if}}
     "@nelsonlaidev/typescript-config": "latest",
     "@tanstack/devtools-vite": "latest",
     "@tanstack/react-devtools": "latest",
@@ -26,6 +32,9 @@
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "@vitejs/plugin-react": "latest",
+{{#if cloudflare}}
+    "cf": "latest",
+{{/if}}
     "typescript": "6.0.3",
     "vite": "latest"
   }

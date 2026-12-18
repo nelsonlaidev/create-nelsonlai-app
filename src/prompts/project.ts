@@ -1,7 +1,7 @@
 import type { PlopGeneratorConfig } from 'plop'
-import type { Framework } from '@/core/feature-resolver'
+import type { Framework, TanstackStartRuntime } from '@/core/feature-resolver'
 
-import { features } from '@/core/feature-resolver'
+import { defaultTanstackStartRuntime, features, isFeatureSupported } from '@/core/feature-resolver'
 import { validateProjectDirectory } from '@/core/project-directory'
 
 export const defaultScope = '@repo'
@@ -27,11 +27,76 @@ export function validateScope(input: string): true | string {
 export type ProjectAnswers = {
   projectDirectory: string
   framework: Framework
+  runtime?: TanstackStartRuntime
   monorepo: boolean
   scope?: string
   features: string[]
   git: boolean
   install: boolean
+}
+
+function buildFeatureChoices(answers: Partial<ProjectAnswers> = {}) {
+  return features
+    .filter((feature) => isFeatureSupported(feature, answers.framework, answers.runtime))
+    .map(({ name, description, checked }) => ({
+      name: `${name} — ${description}`,
+      value: name,
+      checked,
+    }))
+}
+
+function bypassFeaturePrompt(input: string): string[] {
+  if (input === '') return []
+  const allChoices = buildFeatureChoices()
+  const tokens = input.split(',')
+  const selected: string[] = []
+  const unmatched: string[] = []
+
+  for (const token of tokens) {
+    const normalized = token.toLowerCase()
+    const match = allChoices.find(
+      (choice, index) =>
+        choice.value.toLowerCase() === normalized ||
+        choice.name.toLowerCase() === normalized ||
+        index.toString() === normalized,
+    )
+    if (match) {
+      selected.push(match.value)
+    } else {
+      unmatched.push(token)
+    }
+  }
+
+  if (unmatched.length > 0) {
+    throw new Error(`no match for "${unmatched.join('", "')}"`)
+  }
+  return selected
+}
+
+function validateFeatureSelection(selected: string[], answers?: Partial<ProjectAnswers>): true | string {
+  for (const name of selected) {
+    const feature = features.find((item) => item.name === name)
+    if (feature && !isFeatureSupported(feature, answers?.framework, answers?.runtime)) {
+      const target = answers?.runtime ? `the ${answers.runtime} runtime` : answers?.framework
+      return `${feature.name} is not supported with ${target}.`
+    }
+  }
+  return true
+}
+
+type ProjectPrompt = Extract<PlopGeneratorConfig['prompts'], unknown[]>[number]
+
+type FeatureCheckboxPrompt = ProjectPrompt & {
+  bypass: (input: string) => string[]
+}
+
+const featuresPrompt: FeatureCheckboxPrompt = {
+  type: 'checkbox',
+  name: 'features',
+  message: 'Project features',
+  choices: (answers: Partial<ProjectAnswers>) => buildFeatureChoices(answers),
+  bypass: bypassFeaturePrompt,
+  validate: validateFeatureSelection,
 }
 
 export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
@@ -53,6 +118,17 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
       ],
     },
     {
+      type: 'list',
+      name: 'runtime',
+      message: 'Runtime',
+      default: defaultTanstackStartRuntime,
+      choices: [
+        { name: 'Nitro', value: 'nitro' },
+        { name: 'Cloudflare Workers', value: 'cloudflare' },
+      ],
+      when: (answers: Partial<ProjectAnswers>) => answers.framework === 'tanstack-start',
+    },
+    {
       type: 'confirm',
       name: 'monorepo',
       message: 'Use a monorepo structure?',
@@ -67,16 +143,7 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
       filter: normalizeScope,
       validate: validateScope,
     },
-    {
-      type: 'checkbox',
-      name: 'features',
-      message: 'Project features',
-      choices: features.map(({ name, description, checked }) => ({
-        name: `${name} — ${description}`,
-        value: name,
-        checked,
-      })),
-    },
+    featuresPrompt,
     { type: 'confirm', name: 'git', message: 'Initialize Git and create the initial commit?', default: true },
     { type: 'confirm', name: 'install', message: 'Install dependencies with pnpm?', default: true },
   ]

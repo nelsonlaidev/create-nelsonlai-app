@@ -5,8 +5,13 @@ dist/
 # TanStack
 .tanstack/
 
+{{#if cloudflare}}
+# Cloudflare
+.cloudflare/
+{{else}}
 # Nitro
 .output/
+{{/if}}
 {{#if varlock}}
 
 # Varlock
@@ -22,8 +27,13 @@ dist/
 # TanStack
 .tanstack/
 
+{{#if cloudflare}}
+# Cloudflare
+.cloudflare/
+{{else}}
 # Nitro
 .output/
+{{/if}}
 
 # Environment Variables
 .env*
@@ -32,6 +42,8 @@ dist/
 
 # Varlock
 src/env.ts
+{{else if cloudflare}}
+!.env.example
 {{/if}}
 
 # Miscellaneous

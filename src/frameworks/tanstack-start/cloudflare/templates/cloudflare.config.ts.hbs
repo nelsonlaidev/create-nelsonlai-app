@@ -1,0 +1,12 @@
+import { defineConfig } from 'cf/config'
+
+export default defineConfig({
+  worker: {
+    name: '{{workerName}}',
+    compatibilityDate: '{{cloudflareCompatibilityDate}}',
+    entrypoint: '@tanstack/react-start/server-entry',
+    observability: {
+      enabled: true,
+    },
+  },
+})
