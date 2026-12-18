@@ -6,6 +6,7 @@ export const varlock: Feature = {
   description: 'Validate environment variables against a schema',
   scope: 'app',
   frameworks: ['nextjs', 'tanstack-start'],
+  runtimes: ['nitro'],
   checked: true,
   dependencies: { varlock: 'latest' },
   additionalPackages: (framework) => {

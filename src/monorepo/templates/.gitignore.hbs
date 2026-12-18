@@ -11,6 +11,8 @@ node_modules/
 .env*
 {{#if varlock}}
 !.env.schema
+{{else if cloudflare}}
+!.env.example
 {{/if}}
 
 # Miscellaneous

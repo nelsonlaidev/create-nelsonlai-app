@@ -86,7 +86,16 @@ test('the CLI handles help and argument errors before prompting or creating file
 
   expect(help.stdout).toContain('[project-directory]')
   expect(help.stdout).toContain('Path to the project directory')
-  for (const flag of ['--monorepo', '--no-monorepo', '--scope', '--git', '--no-git', '--install', '--no-install']) {
+  for (const flag of [
+    '--runtime',
+    '--monorepo',
+    '--no-monorepo',
+    '--scope',
+    '--git',
+    '--no-git',
+    '--install',
+    '--no-install',
+  ]) {
     expect(help.stdout).toContain(flag)
   }
 
@@ -95,6 +104,26 @@ test('the CLI handles help and argument errors before prompting or creating file
       { args: ['first', 'second'], message: /too many arguments/ },
       { args: ['--unknown'], message: /unknown option/ },
       { args: ['--framework'], message: /argument missing/ },
+      { args: ['--runtime'], message: /argument missing/ },
+      {
+        args: ['demo', '--framework', 'nextjs', '--runtime', 'cloudflare'],
+        message: /--runtime can only be used with --framework tanstack-start/,
+      },
+      { args: ['demo', '--framework', 'tanstack-start', '--runtime', 'invalid'], message: /runtime/ },
+      {
+        args: [
+          'demo',
+          '--framework',
+          'tanstack-start',
+          '--runtime',
+          'cloudflare',
+          '--features',
+          'varlock',
+          '--no-git',
+          '--no-install',
+        ],
+        message: /varlock/,
+      },
       { args: ['demo', '--no-monorepo', '--scope', '@acme'], message: /--scope cannot be used with --no-monorepo/ },
       { args: ['demo', '--monorepo', '--scope', 'Bad Scope'], message: /lowercase npm scope/ },
       { args: ['demo', '--scope', ''], message: /lowercase npm scope/ },
@@ -118,16 +147,48 @@ test('the project prompt preselects all features except Dependabot and accepts a
   const prompts = project.prompts as Array<{
     name: string
     default?: unknown
-    choices?: Array<{ checked: boolean; value: string }>
+    when?: (answers: Partial<ProjectAnswers>) => boolean
+    choices?:
+      | Array<{ checked: boolean; value: string }>
+      | ((answers: Partial<ProjectAnswers>) => Array<{ checked: boolean; value: string }>)
   }>
+  const runtimePrompt = prompts.find(({ name }) => name === 'runtime') as
+    | {
+        name: string
+        default?: unknown
+        when?: boolean | ((answers: Partial<ProjectAnswers>) => boolean)
+        choices?:
+          | Array<{ checked: boolean; value: string }>
+          | ((answers: Partial<ProjectAnswers>) => Array<{ checked: boolean; value: string }>)
+      }
+    | undefined
+  expect(runtimePrompt?.default).toBe('nitro')
+  expect(
+    typeof runtimePrompt?.choices === 'function'
+      ? runtimePrompt.choices({}).map(({ value }) => value)
+      : runtimePrompt?.choices?.map(({ value }) => value),
+  ).toStrictEqual(['nitro', 'cloudflare'])
+  expect(typeof runtimePrompt?.when === 'function' && runtimePrompt.when({ framework: 'tanstack-start' })).toBe(true)
+  expect(typeof runtimePrompt?.when === 'function' && runtimePrompt.when({ framework: 'nextjs' })).toBe(false)
+
   expect(prompts.find(({ name }) => name === 'monorepo')?.default).toBe(false)
   expect(prompts.find(({ name }) => name === 'scope')?.default).toBe('@repo')
-  const choices = prompts.find(({ name }) => name === 'features')?.choices ?? []
+  const rawChoices = prompts.find(({ name }) => name === 'features')?.choices
+  const nitroChoices =
+    typeof rawChoices === 'function'
+      ? rawChoices({ framework: 'tanstack-start', runtime: 'nitro' })
+      : (rawChoices ?? [])
+  const cloudflareChoices =
+    typeof rawChoices === 'function' ? rawChoices({ framework: 'tanstack-start', runtime: 'cloudflare' }) : []
 
-  expect(choices.filter(({ checked }) => checked).map(({ value }) => value)).toStrictEqual(
+  expect(nitroChoices.filter(({ checked }) => checked).map(({ value }) => value)).toStrictEqual(
     features.map(({ name }) => name).filter((name) => name !== 'dependabot'),
   )
-  expect(choices).toContainEqual(expect.objectContaining({ value: 'dependabot', checked: false }))
+  expect(nitroChoices).toContainEqual(expect.objectContaining({ value: 'dependabot', checked: false }))
+  expect(cloudflareChoices.map(({ value }) => value)).not.toContain('varlock')
+  expect(cloudflareChoices.filter(({ checked }) => checked).map(({ value }) => value)).toStrictEqual(
+    features.map(({ name }) => name).filter((name) => name !== 'dependabot' && name !== 'varlock'),
+  )
 
   for (const selected of [['agents'], ['dependabot'], ['tailwindcss'], ['oxlint', 'oxfmt'], []]) {
     // The cases share an interactive prompt instance.
@@ -135,6 +196,7 @@ test('the project prompt preselects all features except Dependabot and accepts a
     const answers = (await project.runPrompts([
       'demo',
       'nextjs',
+      '_',
       'no',
       '_',
       selected.join(','),
@@ -144,6 +206,11 @@ test('the project prompt preselects all features except Dependabot and accepts a
     expect(answers.monorepo).toBe(false)
     expect(answers.features).toStrictEqual(selected)
   }
+
+  if (runtimePrompt) runtimePrompt.when = true
+  await expect(
+    project.runPrompts(['demo', 'tanstack-start', 'cloudflare', 'no', '_', 'varlock', 'no', 'no']),
+  ).rejects.toThrow(/varlock/)
 
   expect(normalizeScope('acme')).toBe('@acme')
   expect(normalizeScope(' @acme/ ')).toBe('@acme')
@@ -335,6 +402,8 @@ test.each(featureSelections)(
     expect(rootRoute).toContain("import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'")
     expect(rootRoute).toContain('<TanStackDevtools')
     expect(rootRoute).toContain('<TanStackRouterDevtoolsPanel />')
+    expect(rootRoute).not.toContain('publicEnv')
+    expect(rootRoute).toContain(`title: '${name}'`)
 
     expect(config).toContain(reactCompiler ? 'viteReact({ compiler: true })' : 'viteReact()')
     expect(manifest.devDependencies['oxc-transform-react']).toBe(reactCompiler ? '9.8.7' : undefined)
@@ -367,6 +436,7 @@ test.each(featureSelections)(
     }
     expect(workspace.saveExact).toBe(true)
     expect(workspace.allowBuilds.esbuild).toBe(true)
+    expect(workspace.allowBuilds.workerd).toBeUndefined()
     expect(workspace.allowBuilds.lefthook).toBe(defaults ? false : undefined)
 
     const files = await readdir(project, { recursive: true })
@@ -377,9 +447,133 @@ test.each(featureSelections)(
     expect(files.includes(path.join('.github', 'workflows', 'ci.yml'))).toBe(defaults)
     expect(files.includes('knip.config.ts')).toBe(knip)
     expect(files.includes('.env.schema')).toBe(defaults)
-    for (const file of ['.cta.json', '.npmrc', 'tsr.config.json']) expect(files).not.toContain(file)
+    for (const file of ['.cta.json', '.npmrc', 'tsr.config.json', 'cloudflare.config.ts']) {
+      expect(files).not.toContain(file)
+    }
   },
 )
+
+test.each(featureSelections)(
+  'scaffolds a $name TanStack Start project with Cloudflare Workers runtime',
+  async ({ name, args, knip, reactCompiler }) => {
+    await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-tanstack-cf-'))
+    const defaults = name === 'defaults'
+
+    const { stdout } = await execa(
+      process.execPath,
+      [bin, name, '--framework', 'tanstack-start', '--runtime', 'cloudflare', '--no-git', '--no-install', ...args],
+      { cwd: dir.path, env: { PATH: '' } },
+    )
+
+    const project = path.join(dir.path, name)
+    const manifest = JSON.parse(
+      await readFile(path.join(project, 'package.json'), 'utf-8'),
+    ) as Required<PackageManifest>
+
+    expect(manifest.name).toBe(name)
+    expectDependencyVersions(manifest)
+    expect(manifest.engines.node).toBe('>=24.22.0')
+    expect(manifest.packageManager).toBe(generatorPackage.packageManager)
+
+    expect(manifest.scripts).toStrictEqual({
+      build: 'vite build',
+      dev: 'vite dev --port 3000',
+      ...(defaults ? { format: 'oxfmt', 'format:check': 'oxfmt --check', 'hooks:install': 'lefthook install' } : {}),
+      ...(knip ? { knip: 'knip' } : {}),
+      ...(defaults ? { lint: 'oxlint', 'lint:fix': 'oxlint --fix' } : {}),
+      preview: 'vite preview',
+      ...(defaults ? { spellcheck: 'cspell lint --no-progress' } : {}),
+      typecheck: 'tsc --noEmit',
+    })
+    expect(manifest.scripts.deploy).toBeUndefined()
+
+    expect(manifest.dependencies.nitro).toBeUndefined()
+    expect(manifest.dependencies.varlock).toBeUndefined()
+    expect(manifest.dependencies['@t3-oss/env-core']).toBeUndefined()
+    expect(manifest.dependencies.zod).toBe('9.8.7')
+    expect(manifest.devDependencies['@cloudflare/vite-plugin']).toBe('9.8.7')
+    expect(manifest.devDependencies.cf).toBe('9.8.7')
+    expect(manifest.devDependencies['@varlock/vite-integration']).toBeUndefined()
+    expect(manifest.devDependencies['oxc-transform-react']).toBe(reactCompiler ? '9.8.7' : undefined)
+
+    const viteConfig = await readFile(path.join(project, 'vite.config.ts'), 'utf-8')
+    expect(viteConfig).toContain("import { cloudflare } from '@cloudflare/vite-plugin'")
+    expect(viteConfig).toContain('cloudflare()')
+    expect(viteConfig).not.toContain('viteEnvironment')
+    expect(viteConfig.indexOf('cloudflare()')).toBeLessThan(viteConfig.indexOf('tanstackStart()'))
+    expect(viteConfig).not.toContain('nitro')
+    expect(viteConfig).not.toContain('varlockVitePlugin')
+    expect(viteConfig).toContain(reactCompiler ? 'viteReact({ compiler: true })' : 'viteReact()')
+
+    const cfConfig = await readFile(path.join(project, 'cloudflare.config.ts'), 'utf-8')
+    expect(cfConfig).toContain("import { defineConfig } from 'cf/config'")
+    expect(cfConfig).toContain(`name: '${name}'`)
+    expect(cfConfig).toMatch(/compatibilityDate: '\d{4}-\d{2}-\d{2}'/)
+    expect(cfConfig).toContain("entrypoint: '@tanstack/react-start/server-entry'")
+    expect(cfConfig).toContain('observability: {\n      enabled: true,\n    }')
+
+    const tsconfig = JSON.parse(await readFile(path.join(project, 'tsconfig.json'), 'utf-8')) as {
+      include: string[]
+    }
+    expect(tsconfig.include).toStrictEqual(['**/*.ts', '**/*.tsx', '.cloudflare/types'])
+
+    const ignores = await readFile(path.join(project, '.gitignore'), 'utf-8')
+    expect(ignores).toContain('# Cloudflare\n.cloudflare/')
+    expect(ignores).not.toContain('.output/')
+    expect(ignores).not.toContain('!.env.schema')
+    expect(ignores).toContain('!.env.example')
+    expect(ignores).not.toContain('src/env.ts')
+
+    const workspace = parse(await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf-8')) as {
+      allowBuilds: Record<string, boolean>
+    }
+    expect(workspace.allowBuilds.esbuild).toBe(true)
+    expect(workspace.allowBuilds.workerd).toBe(true)
+
+    const knipConfig = knip ? await readFile(path.join(project, 'knip.config.ts'), 'utf-8') : ''
+    expect(knipConfig.includes("entry: ['cloudflare.config.ts']")).toBe(knip)
+
+    const rootRoute = await readFile(path.join(project, 'src/routes/__root.tsx'), 'utf-8')
+    expect(rootRoute).toContain("import { publicEnv } from '@/env.public'")
+    expect(rootRoute).toContain('title: publicEnv.VITE_APP_NAME')
+
+    const publicEnvFile = await readFile(path.join(project, 'src/env.public.ts'), 'utf-8')
+    expect(publicEnvFile).toContain("import * as z from 'zod'")
+    expect(publicEnvFile).toContain('export const publicEnv = z')
+    expect(publicEnvFile).toContain(`VITE_APP_NAME: z.string().min(1).default('${name}')`)
+    expect(publicEnvFile).toContain('.parse(import.meta.env)')
+
+    const envExample = await readFile(path.join(project, '.env.example'), 'utf-8')
+    expect(envExample).toBe(`VITE_APP_NAME=${name}\n`)
+
+    const ci = defaults ? await readFile(path.join(project, '.github/workflows/ci.yml'), 'utf-8') : ''
+    expect(ci.includes('env:generate')).toBe(false)
+
+    const techTerms = defaults ? await readFile(path.join(project, '.cspell/tech-terms.txt'), 'utf-8') : ''
+    expect(techTerms.includes('workerd')).toBe(defaults)
+
+    const files = await readdir(project, { recursive: true })
+    expect(files).toContain('cloudflare.config.ts')
+    expect(files).toContain(path.normalize('src/env.public.ts'))
+    expect(files).toContain('.env.example')
+    expect(files).not.toContain('.env.schema')
+    expect(stdout).toContain('pnpm build')
+    expect(stdout).not.toContain('pnpm run env:generate')
+  },
+)
+
+test('infers tanstack-start from --runtime cloudflare and sanitizes worker names', async () => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-cf-implied-'))
+  const name = 'my_app.web'
+
+  await execa(process.execPath, [bin, name, '--runtime', 'cloudflare', '--features', '', '--no-git', '--no-install'], {
+    cwd: dir.path,
+    env: { PATH: '' },
+  })
+
+  const cfConfig = await readFile(path.join(dir.path, name, 'cloudflare.config.ts'), 'utf-8')
+  expect(cfConfig).toContain("name: 'my-app-web'")
+})
 
 test.each([
   { framework: 'nextjs', args: [] },
@@ -1039,3 +1233,88 @@ test('Git initialization commits a monorepo scaffold even when installation is s
   const status = await execa('git', ['status', '--porcelain'], { cwd, env })
   expect(status.stdout).toBe('')
 })
+
+test.each(monorepoVariants)(
+  'scaffolds a $label tanstack-start monorepo with Cloudflare Workers runtime',
+  async ({ label, args, scope, defaults }) => {
+    await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-mono-cf-'))
+    const name = `demo-cf-${label}`
+
+    const { stdout } = await execa(
+      process.execPath,
+      [bin, name, '--framework', 'tanstack-start', '--runtime', 'cloudflare', '--no-git', '--no-install', ...args],
+      { cwd: dir.path, env: { PATH: '' } },
+    )
+
+    const project = path.join(dir.path, name)
+    const paths = await readdir(project, { recursive: true })
+    const files = new Set(paths.map((file) => file.split(path.sep).join('/')))
+
+    expect(files.has('apps/web/cloudflare.config.ts')).toBe(true)
+    expect(files.has('cloudflare.config.ts')).toBe(false)
+    expect(files.has('.env.schema')).toBe(false)
+    expect(files.has('apps/web/.env.schema')).toBe(false)
+    expect(files.has('apps/web/src/env.public.ts')).toBe(true)
+    expect(files.has('apps/web/.env.example')).toBe(true)
+
+    const rootManifest = JSON.parse(
+      await readFile(path.join(project, 'package.json'), 'utf-8'),
+    ) as Required<PackageManifest>
+    expect(rootManifest.engines.node).toBe('>=24.22.0')
+    expect(rootManifest.scripts['env:check']).toBeUndefined()
+    expect(rootManifest.scripts['env:generate']).toBeUndefined()
+
+    const webManifest = JSON.parse(
+      await readFile(path.join(project, 'apps/web/package.json'), 'utf-8'),
+    ) as Required<PackageManifest>
+    expect(webManifest.dependencies.nitro).toBeUndefined()
+    expect(webManifest.dependencies.varlock).toBeUndefined()
+    expect(webManifest.dependencies['@t3-oss/env-core']).toBeUndefined()
+    expect(webManifest.dependencies.zod).toBe('9.8.7')
+    expect(webManifest.devDependencies['@cloudflare/vite-plugin']).toBe('9.8.7')
+    expect(webManifest.devDependencies.cf).toBe('9.8.7')
+    expect(webManifest.scripts.deploy).toBeUndefined()
+
+    const cfConfig = await readFile(path.join(project, 'apps/web/cloudflare.config.ts'), 'utf-8')
+    expect(cfConfig).toContain(`name: '${name}'`)
+
+    const publicEnvFile = await readFile(path.join(project, 'apps/web/src/env.public.ts'), 'utf-8')
+    expect(publicEnvFile).toContain(`VITE_APP_NAME: z.string().min(1).default('${name}')`)
+    expect(await readFile(path.join(project, 'apps/web/.env.example'), 'utf-8')).toBe(`VITE_APP_NAME=${name}\n`)
+
+    const rootRoute = await readFile(path.join(project, 'apps/web/src/routes/__root.tsx'), 'utf-8')
+    expect(rootRoute).toContain("import { publicEnv } from '@/env.public'")
+    expect(rootRoute).toContain('title: publicEnv.VITE_APP_NAME')
+
+    const rootIgnores = await readFile(path.join(project, '.gitignore'), 'utf-8')
+    expect(rootIgnores).toContain('!.env.example')
+
+    const workspace = parse(await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf-8')) as {
+      allowBuilds: Record<string, boolean>
+      catalog: Record<string, string>
+    }
+    expect(workspace.allowBuilds.esbuild).toBe(true)
+    expect(workspace.allowBuilds.workerd).toBe(true)
+    expect(workspace.catalog).not.toHaveProperty('varlock')
+
+    const turbo = JSON.parse(await readFile(path.join(project, 'turbo.json'), 'utf-8')) as {
+      tasks: Record<string, { inputs?: string[]; outputs?: string[] }>
+    }
+    expect(turbo.tasks[`${scope}/web#build`]?.inputs).toStrictEqual(['$TURBO_DEFAULT$', '.env*'])
+    expect(turbo.tasks[`${scope}/web#build`]?.outputs).toStrictEqual(['.cloudflare/output/**', '.cloudflare/types/**'])
+    expect(turbo.tasks[`${scope}/web#typecheck`]?.inputs).toStrictEqual([
+      '$TURBO_DEFAULT$',
+      '.cloudflare/types/**/*.d.ts',
+    ])
+    expect(turbo.tasks['env:generate']).toBeUndefined()
+    expect(turbo.tasks['env:check']).toBeUndefined()
+
+    const knipConfig = defaults ? await readFile(path.join(project, 'knip.config.ts'), 'utf-8') : ''
+    expect(
+      knipConfig.includes("workspaces: {\n    'apps/web': {\n      entry: ['cloudflare.config.ts'],\n    },\n  }"),
+    ).toBe(defaults)
+
+    expect(stdout).toContain('pnpm build')
+    expect(stdout).not.toContain('pnpm run env:generate')
+  },
+)

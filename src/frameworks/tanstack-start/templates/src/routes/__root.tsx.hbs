@@ -2,6 +2,9 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import { createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 
+{{#if cloudflare}}
+import { publicEnv } from '@/env.public'
+{{/if}}
 import appCss from '@/styles/index.css?url'
 
 export const Route = createRootRoute({
@@ -9,7 +12,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: '{{name}}' },
+      { title: {{#if cloudflare}}publicEnv.VITE_APP_NAME{{else}}'{{name}}'{{/if}} },
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
   }),

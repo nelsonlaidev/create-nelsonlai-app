@@ -5,7 +5,7 @@ import type { ProjectAnswers } from '@/prompts/project'
 import { configureWorkspace, formatWorkspaceFile } from '@/actions/configure-workspace'
 import { mergeMonorepoPackageJsons, mergePackageJson } from '@/actions/merge-package-json'
 import { formatSetupCommands, runSetupCommands } from '@/actions/setup-commands'
-import { resolveFeatures } from '@/core/feature-resolver'
+import { defaultTanstackStartRuntime, resolveFeatures } from '@/core/feature-resolver'
 import { writeProjectFiles } from '@/core/project-directory'
 import { tailwindStylesheets } from '@/features/tailwindcss'
 import { defaultScope, normalizeScope, projectPrompts } from '@/prompts/project'
@@ -24,6 +24,18 @@ function importSortCompare(a: string, b: string) {
   return a > b ? 1 : 0
 }
 
+function normalizeWorkerName(input: string) {
+  const joined = input
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join('-')
+    .slice(0, 63)
+  let end = joined.length
+  while (end > 0 && joined[end - 1] === '-') end -= 1
+  return joined.slice(0, end) || 'app'
+}
+
 function registerProject(plop: NodePlopAPI) {
   const base = plop.getDestBasePath()
   plop.setGenerator('project', {
@@ -35,6 +47,7 @@ function registerProject(plop: NodePlopAPI) {
         name,
         destination,
         framework,
+        runtime: rawRuntime,
         monorepo,
         scope: rawScope,
         features,
@@ -46,9 +59,15 @@ function registerProject(plop: NodePlopAPI) {
         destination: string
         staging: string
       }
+      const runtime = framework === 'tanstack-start' ? (rawRuntime ?? defaultTanstackStartRuntime) : undefined
+      const nitro = runtime === 'nitro'
+      const cloudflare = runtime === 'cloudflare'
+      const workerName = cloudflare ? normalizeWorkerName(name) : ''
+      const cloudflareCompatibilityDate = cloudflare ? new Date().toISOString().slice(0, 10) : ''
       const scope = monorepo ? normalizeScope(rawScope ?? defaultScope) : ''
-      const selected = resolveFeatures(framework, features, monorepo)
+      const selected = resolveFeatures(framework, features, monorepo, runtime)
       const tools = new Set(selected.map((feature) => feature.name))
+      const hasEnvFiles = tools.has('varlock') || cloudflare
       const vscodeExtensions = [...new Set(selected.flatMap((feature) => feature.vscodeExtension ?? []))].toSorted()
       const tailwindcss = tools.has('tailwindcss')
       const hasRootTsFiles = tools.has('oxlint') || tools.has('oxfmt') || tools.has('knip')
@@ -66,6 +85,9 @@ function registerProject(plop: NodePlopAPI) {
         { folder: `frameworks/${framework}/root`, destination: rootDestination },
         { folder: `frameworks/${framework}`, destination: appDestination },
       ]
+      if (cloudflare) {
+        templateEntries.push({ folder: 'frameworks/tanstack-start/cloudflare', destination: appDestination })
+      }
       if (monorepo) {
         templateEntries.push({ folder: 'monorepo', destination: rootDestination })
         if (hasRootTsFiles) templateEntries.push({ folder: 'monorepo/tsconfig', destination: rootDestination })
@@ -99,11 +121,16 @@ function registerProject(plop: NodePlopAPI) {
             uiImportBeforeTanstack,
             nextjs: framework === 'nextjs',
             tanstackStart: framework === 'tanstack-start',
+            nitro,
+            cloudflare,
+            workerName,
+            cloudflareCompatibilityDate,
             oxlint: tools.has('oxlint'),
             oxfmt: tools.has('oxfmt'),
             cspell: tools.has('cspell'),
             knip: tools.has('knip'),
             varlock: tools.has('varlock'),
+            hasEnvFiles,
             lefthook: tools.has('lefthook'),
             reactCompiler: tools.has('react-compiler'),
             githubActions: tools.has('github-actions'),
@@ -115,8 +142,9 @@ function registerProject(plop: NodePlopAPI) {
         })
       }
       actions.push(async () => {
+        const manifestOptions = cloudflare ? { nodeEngine: '>=24.22.0' } : undefined
         if (monorepo) {
-          const { web, catalog } = await mergeMonorepoPackageJsons(staging, selected)
+          const { web, catalog } = await mergeMonorepoPackageJsons(staging, selected, manifestOptions)
           await configureWorkspace(
             staging,
             tools.has('lefthook'),
@@ -124,7 +152,7 @@ function registerProject(plop: NodePlopAPI) {
             catalog,
           )
         } else {
-          const manifest = await mergePackageJson(staging, selected)
+          const manifest = await mergePackageJson(staging, selected, manifestOptions)
           await configureWorkspace(
             staging,
             tools.has('lefthook'),

@@ -10,7 +10,7 @@ pnpm env:generate
 pnpm dev
 ```
 
-Edit `{{#if monorepo}}apps/web/{{/if}}src/routes/_main/index.tsx` to change the homepage. Project setup runs `pnpm build` to generate `{{#if monorepo}}apps/web/{{/if}}src/routeTree.gen.ts`. The development server keeps the route tree up to date as you edit routes.
+Edit `{{#if monorepo}}apps/web/{{/if}}src/routes/_main/index.tsx` to change the homepage. Project setup runs `pnpm build` to generate `{{#if monorepo}}apps/web/{{/if}}src/routeTree.gen.ts`{{#if cloudflare}} and `{{#if monorepo}}apps/web/{{/if}}.cloudflare/types/index.d.ts`{{/if}}. The development server keeps the route tree up to date as you edit routes.
 {{#if knip}}
 
 Run `pnpm knip` to find unused files, exports, and dependencies.
@@ -18,6 +18,10 @@ Run `pnpm knip` to find unused files, exports, and dependencies.
 
 ## Source layout
 
+{{#if cloudflare}}
+- `{{#if monorepo}}apps/web/{{/if}}cloudflare.config.ts` configures the Cloudflare Worker.
+- `{{#if monorepo}}apps/web/{{/if}}src/env.public.ts` validates public `VITE_*` variables with Zod (`{{#if monorepo}}apps/web/{{/if}}.env.example` documents local values). Use `import { env } from 'cloudflare:workers'` for server bindings and secrets.
+{{/if}}
 {{#if monorepo}}
 - `apps/web/src/router.tsx` configures the router. `apps/web/src/routes/__root.tsx` defines the HTML document and loads `apps/web/src/styles/index.css`.
 - `apps/web/src/routes/_main/route.tsx` wraps its child routes in the shared layout from `apps/web/src/components/main-layout.tsx`. The layout adds no URL segment.
