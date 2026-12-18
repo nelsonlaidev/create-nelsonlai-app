@@ -32,24 +32,14 @@ function spaceWorkspaceSections(workspace: Document) {
   }
 }
 
-export async function configureWorkspace(
-  directory: string,
-  lefthook: boolean,
-  integration?: string,
-  catalog?: Record<string, string>,
-) {
+export async function configureWorkspace(directory: string, integration?: string, catalog?: Record<string, string>) {
   const catalogEntries = Object.entries(catalog ?? {}).toSorted(([a], [b]) => a.localeCompare(b))
-  if (!lefthook && !integration && catalogEntries.length === 0) return
+  if (!integration && catalogEntries.length === 0) return
 
   const file = path.join(directory, 'pnpm-workspace.yaml')
   const loaded = await readWorkspaceDocument(file, true)
   if (!loaded) return
   const { workspace } = loaded
-
-  if (lefthook) {
-    // The generator installs hooks explicitly in the new repository after Git initialization.
-    workspace.setIn(['allowBuilds', 'lefthook'], false)
-  }
 
   if (integration) workspace.setIn(['overrides', '@next/env'], `npm:@varlock/nextjs-integration@${integration}`)
 

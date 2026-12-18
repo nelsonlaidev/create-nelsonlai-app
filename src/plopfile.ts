@@ -145,19 +145,10 @@ function registerProject(plop: NodePlopAPI) {
         const manifestOptions = cloudflare ? { nodeEngine: '>=24.22.0' } : undefined
         if (monorepo) {
           const { web, catalog } = await mergeMonorepoPackageJsons(staging, selected, manifestOptions)
-          await configureWorkspace(
-            staging,
-            tools.has('lefthook'),
-            web.dependencies?.['@varlock/nextjs-integration'],
-            catalog,
-          )
+          await configureWorkspace(staging, web.dependencies?.['@varlock/nextjs-integration'], catalog)
         } else {
           const manifest = await mergePackageJson(staging, selected, manifestOptions)
-          await configureWorkspace(
-            staging,
-            tools.has('lefthook'),
-            manifest.dependencies?.['@varlock/nextjs-integration'],
-          )
+          await configureWorkspace(staging, manifest.dependencies?.['@varlock/nextjs-integration'])
         }
         writeProjectFiles(staging, destination)
         return 'Project files created'

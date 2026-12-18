@@ -301,8 +301,10 @@ test.each(featureSelections)(
     expect(Boolean(integration)).toBe(defaults)
     expect('varlock' in manifest.dependencies).toBe(defaults)
     const workspace = parse(await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf-8')) as {
+      allowBuilds: Record<string, boolean>
       overrides?: Record<string, string>
     }
+    expect(workspace.allowBuilds.lefthook).toBe(defaults ? true : undefined)
     expect(workspace.overrides?.['@next/env']).toBe(
       defaults ? `npm:@varlock/nextjs-integration@${integration}` : undefined,
     )
@@ -437,7 +439,7 @@ test.each(featureSelections)(
     expect(workspace.saveExact).toBe(true)
     expect(workspace.allowBuilds.esbuild).toBe(true)
     expect(workspace.allowBuilds.workerd).toBeUndefined()
-    expect(workspace.allowBuilds.lefthook).toBe(defaults ? false : undefined)
+    expect(workspace.allowBuilds.lefthook).toBe(defaults ? true : undefined)
 
     const files = await readdir(project, { recursive: true })
     expect(files).not.toContain(path.normalize('.github/dependabot.yml'))
@@ -745,15 +747,16 @@ test('a conflicting script leaves the manifest intact', async () => {
   expect(await readFile(file, 'utf-8')).toBe(original)
 })
 
-test('Lefthook keeps existing pnpm build settings', async () => {
-  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-lefthook-'))
+test('configureWorkspace keeps existing pnpm build settings', async () => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-workspace-'))
   const file = path.join(dir.path, 'pnpm-workspace.yaml')
-  await writeFile(file, 'packages: [.]\nallowBuilds:\n  esbuild: true\n')
+  await writeFile(file, 'packages: [.]\nallowBuilds:\n  esbuild: true\n  lefthook: true\n')
 
-  await configureWorkspace(dir.path, true)
+  await configureWorkspace(dir.path, '1.2.3')
   expect(parse(await readFile(file, 'utf-8'))).toStrictEqual({
     packages: ['.'],
-    allowBuilds: { esbuild: true, lefthook: false },
+    allowBuilds: { esbuild: true, lefthook: true },
+    overrides: { '@next/env': 'npm:@varlock/nextjs-integration@1.2.3' },
   })
 })
 
@@ -1089,7 +1092,7 @@ test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({
     expect(workspace.saveExact).toBe(true)
     expect(workspace.allowBuilds).toStrictEqual({
       ...(nextjs ? { sharp: true } : { esbuild: true }),
-      ...(defaults ? { lightningcss: true, lefthook: false } : {}),
+      ...(defaults ? { lightningcss: true, lefthook: true } : {}),
     })
     expect(workspace.overrides?.['@next/env']).toBe(
       nextjs && defaults ? `npm:@varlock/nextjs-integration@9.8.7` : undefined,
