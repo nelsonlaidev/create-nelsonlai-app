@@ -1,54 +1,34 @@
-{{#if monorepo}}
-# Build Output
-dist/
-
-# TanStack
-.tanstack/
-
-{{#if cloudflare}}
-# Cloudflare
-.cloudflare/
-{{else}}
-# Nitro
-.output/
-{{/if}}
-{{#if varlock}}
-
-# Varlock
-src/env.ts
-{{/if}}
-{{else}}
+{{#unless monorepo}}
 # Dependencies
 node_modules/
 
+{{/unless}}
 # Build Output
 dist/
 
 # TanStack
 .tanstack/
 
-{{#if cloudflare}}
-# Cloudflare
-.cloudflare/
-{{else}}
 # Nitro
 .output/
-{{/if}}
+{{#unless monorepo}}
 
 # Environment Variables
 .env*
 {{#if varlock}}
 !.env.schema
+{{/if}}
+{{/unless}}
+{{#if varlock}}
 
 # Varlock
 src/env.ts
-{{else if cloudflare}}
-!.env.example
 {{/if}}
+{{#unless monorepo}}
 
 # Miscellaneous
 .DS_Store
-{{/if}}
+{{/unless}}
 {{#if pandacss}}
 
 # Panda CSS

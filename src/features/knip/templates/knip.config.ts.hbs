@@ -1,21 +1,5 @@
 import type { KnipConfig } from 'knip'
 
-{{#if cloudflare}}
-{{#if monorepo}}
-const config: KnipConfig = {
-  workspaces: {
-    'apps/web': {
-      entry: ['cloudflare.config.ts'],
-    },
-  },
-}
-{{else}}
-const config: KnipConfig = {
-  entry: ['cloudflare.config.ts'],
-}
-{{/if}}
-{{else}}
 const config: KnipConfig = {}
-{{/if}}
 
 export default config

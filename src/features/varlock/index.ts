@@ -5,7 +5,6 @@ export const varlock: Feature = {
   vscodeExtension: 'varlock.env-spec-language',
   description: 'Validate environment variables against a schema',
   scope: 'app',
-  runtimes: ['nitro'],
   checked: true,
   dependencies: { varlock: 'latest' },
   devDependencies: { '@varlock/vite-integration': 'latest' },
