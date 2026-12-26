@@ -9,25 +9,18 @@ import path from 'node:path'
 import { Command } from 'commander'
 import nodePlop from 'node-plop'
 
-import {
-  defaultStyling,
-  defaultTanstackStartRuntime,
-  features,
-  getDefaultFeatureNames,
-  stylingChoices,
-  tanstackStartRuntimes,
-} from '@/core/feature-resolver'
+import { defaultStyling, features, stylingChoices } from '@/core/feature-resolver'
 import { defaultScope } from '@/prompts/project'
 
 const styles = stylingChoices.map(({ value }) => value)
 const featureChoices = features.map(({ name }) => name)
+const defaultFeatures = features
+  .filter(({ checked }) => checked)
+  .map(({ name }) => name)
+  .join(',')
 const program = new Command('create-nelsonlai-app')
   .description('Scaffold a TanStack Start project.')
   .argument('[project-directory]', 'Path to the project directory')
-  .option(
-    '--runtime <name>',
-    `TanStack Start runtime: ${tanstackStartRuntimes.join(' or ')} (default: "${defaultTanstackStartRuntime}")`,
-  )
   .option('--monorepo', 'Scaffold a pnpm and Turborepo monorepo with apps/web and packages/ui')
   .option('--no-monorepo', 'Scaffold a single-package project')
   .option('--scope <name>', `Workspace package scope for monorepos (default: "${defaultScope}")`)
@@ -40,7 +33,6 @@ const program = new Command('create-nelsonlai-app')
   .parse()
 
 const options = program.opts<{
-  runtime?: string
   monorepo?: boolean
   scope?: string
   styling?: string
@@ -54,18 +46,11 @@ try {
     throw new Error('--scope cannot be used with --no-monorepo.')
   }
 
-  const runtime = tanstackStartRuntimes.find((name) => name === options.runtime)
-  if (options.runtime !== undefined && !runtime) {
-    throw new Error(`Unknown runtime: ${options.runtime}. Choose ${tanstackStartRuntimes.join(' or ')}.`)
-  }
-  const runtimeBypass = runtime ?? (process.stdin.isTTY ? '_' : defaultTanstackStartRuntime)
   const monorepoOption = options.monorepo ?? (options.scope === undefined ? undefined : true)
   const monorepoBypass = monorepoOption?.toString() ?? (process.stdin.isTTY ? '_' : 'false')
   const scopeBypass = options.scope ?? (monorepoOption && !process.stdin.isTTY ? defaultScope : '_')
 
-  const featuresBypass =
-    options.features ??
-    (process.stdin.isTTY ? '_' : getDefaultFeatureNames(runtime ?? defaultTanstackStartRuntime).join(','))
+  const featuresBypass = options.features ?? (process.stdin.isTTY ? '_' : defaultFeatures)
 
   if (options.styling !== undefined && !styles.includes(options.styling)) {
     throw new Error(`Unknown styling: ${options.styling}. Choose ${styles.join(', ')}.`)
@@ -85,7 +70,6 @@ try {
   }
   const answers = (await generator.runPrompts([
     program.args[0] ?? '_',
-    runtimeBypass,
     monorepoBypass,
     scopeBypass,
     stylingBypass,

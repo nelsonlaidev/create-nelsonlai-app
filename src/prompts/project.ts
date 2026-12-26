@@ -1,13 +1,6 @@
 import type { PlopGeneratorConfig } from 'plop'
-import type { TanstackStartRuntime } from '@/core/feature-resolver'
 
-import {
-  defaultStyling,
-  defaultTanstackStartRuntime,
-  features,
-  isFeatureSupported,
-  stylingChoices,
-} from '@/core/feature-resolver'
+import { defaultStyling, features, stylingChoices } from '@/core/feature-resolver'
 import { validateProjectDirectory } from '@/core/project-directory'
 
 export const defaultScope = '@repo'
@@ -32,7 +25,6 @@ export function validateScope(input: string): true | string {
 
 export type ProjectAnswers = {
   projectDirectory: string
-  runtime: TanstackStartRuntime
   monorepo: boolean
   scope?: string
   styling: string
@@ -41,19 +33,14 @@ export type ProjectAnswers = {
   install: boolean
 }
 
-function buildFeatureChoices(answers: Partial<ProjectAnswers> = {}) {
-  return features
-    .filter((feature) => isFeatureSupported(feature, answers.runtime))
-    .map(({ name, description, checked }) => ({
-      name: `${name} — ${description}`,
-      value: name,
-      checked,
-    }))
-}
+const allChoices = features.map(({ name, description, checked }) => ({
+  name: `${name} — ${description}`,
+  value: name,
+  checked,
+}))
 
 function bypassFeaturePrompt(input: string): string[] {
   if (input === '') return []
-  const allChoices = buildFeatureChoices()
   const tokens = input.split(',')
   const selected: string[] = []
   const unmatched: string[] = []
@@ -79,16 +66,6 @@ function bypassFeaturePrompt(input: string): string[] {
   return selected
 }
 
-function validateFeatureSelection(selected: string[], answers?: Partial<ProjectAnswers>): true | string {
-  for (const name of selected) {
-    const feature = features.find((item) => item.name === name)
-    if (feature && answers?.runtime && !isFeatureSupported(feature, answers.runtime)) {
-      return `${feature.name} is not supported with the ${answers.runtime} runtime.`
-    }
-  }
-  return true
-}
-
 type ProjectPrompt = Extract<PlopGeneratorConfig['prompts'], unknown[]>[number]
 
 type FeatureCheckboxPrompt = ProjectPrompt & {
@@ -99,10 +76,8 @@ const featuresPrompt: FeatureCheckboxPrompt = {
   type: 'checkbox',
   name: 'features',
   message: 'Project features',
-  choices: (answers: Partial<ProjectAnswers>) =>
-    buildFeatureChoices(answers).filter(({ value }) => !stylingChoices.some((choice) => choice.value === value)),
+  choices: allChoices.filter(({ value }) => !stylingChoices.some((choice) => choice.value === value)),
   bypass: bypassFeaturePrompt,
-  validate: validateFeatureSelection,
 }
 
 export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
@@ -113,16 +88,6 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
       message: 'Project directory',
       default: 'my-app',
       validate: (input: string) => validateProjectDirectory(input, base),
-    },
-    {
-      type: 'list',
-      name: 'runtime',
-      message: 'Runtime',
-      default: defaultTanstackStartRuntime,
-      choices: [
-        { name: 'Nitro', value: 'nitro' },
-        { name: 'Cloudflare Workers', value: 'cloudflare' },
-      ],
     },
     {
       type: 'confirm',

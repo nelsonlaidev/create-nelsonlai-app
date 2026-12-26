@@ -1,6 +1,3 @@
-{{#if cloudflare}}
-import { cloudflare } from '@cloudflare/vite-plugin'
-{{/if}}
 {{#if pandacss}}
 import pandacss from '@pandacss/vite'
 {{else if tailwindcss}}
@@ -12,9 +9,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import { varlockVitePlugin } from '@varlock/vite-integration'
 {{/if}}
 import viteReact from '@vitejs/plugin-react'
-{{#if nitro}}
 import { nitro } from 'nitro/vite'
-{{/if}}
 import { defineConfig } from 'vite'
 
 export default defineConfig({
@@ -23,9 +18,6 @@ export default defineConfig({
 {{#if varlock}}
     varlockVitePlugin(),
 {{/if}}
-{{#if cloudflare}}
-    cloudflare(),
-{{/if}}
 {{#if pandacss}}
     pandacss(),
 {{else if tailwindcss}}
@@ -33,9 +25,7 @@ export default defineConfig({
 {{/if}}
     devtools(),
     tanstackStart(),
-{{#if nitro}}
     nitro(),
-{{/if}}
 {{#if reactCompiler}}
     viteReact({ compiler: true }),
 {{else}}

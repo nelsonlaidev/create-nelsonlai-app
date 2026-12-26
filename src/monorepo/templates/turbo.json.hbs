@@ -10,25 +10,15 @@
     },
     "{{scope}}/web#build": {
       "dependsOn": ["^build"{{#if varlock}}, "env:generate"{{/if}}],
-{{#if hasEnvFiles}}
+{{#if varlock}}
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
 {{/if}}
-{{#if cloudflare}}
-      "outputs": [".cloudflare/output/**", ".cloudflare/types/**"]
-{{else}}
       "outputs": [".output/**"]
-{{/if}}
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]{{#if varlock}},
       "inputs": ["$TURBO_DEFAULT$", "src/env.ts"]{{/if}}
     },
-{{#if cloudflare}}
-    "{{scope}}/web#typecheck": {
-      "dependsOn": ["^typecheck"],
-      "inputs": ["$TURBO_DEFAULT$", ".cloudflare/types/**/*.d.ts"]
-    },
-{{/if}}
 {{#if hasRootTsFiles}}
     "//#typecheck:root": {},
 {{/if}}

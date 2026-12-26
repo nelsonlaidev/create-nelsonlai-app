@@ -23,18 +23,6 @@ function importSortCompare(a: string, b: string) {
   return a > b ? 1 : 0
 }
 
-function normalizeWorkerName(input: string) {
-  const joined = input
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .join('-')
-    .slice(0, 63)
-  let end = joined.length
-  while (end > 0 && joined[end - 1] === '-') end -= 1
-  return joined.slice(0, end) || 'app'
-}
-
 function registerProject(plop: NodePlopAPI) {
   const base = plop.getDestBasePath()
   plop.setGenerator('project', {
@@ -45,7 +33,6 @@ function registerProject(plop: NodePlopAPI) {
       const {
         name,
         destination,
-        runtime,
         monorepo,
         scope: rawScope,
         styling,
@@ -58,14 +45,9 @@ function registerProject(plop: NodePlopAPI) {
         destination: string
         staging: string
       }
-      const nitro = runtime === 'nitro'
-      const cloudflare = runtime === 'cloudflare'
-      const workerName = cloudflare ? normalizeWorkerName(name) : ''
-      const cloudflareCompatibilityDate = cloudflare ? new Date().toISOString().slice(0, 10) : ''
       const scope = monorepo ? normalizeScope(rawScope ?? defaultScope) : ''
-      const selected = resolveFeatures(styling === 'none' ? features : [...features, styling], monorepo, runtime)
+      const selected = resolveFeatures(styling === 'none' ? features : [...features, styling], monorepo)
       const tools = new Set(selected.map((feature) => feature.name))
-      const hasEnvFiles = tools.has('varlock') || cloudflare
       const vscodeExtensions = [...new Set(selected.flatMap((feature) => feature.vscodeExtension ?? []))].toSorted()
       const tailwindcss = tools.has('tailwindcss')
       const pandacss = tools.has('pandacss')
@@ -83,9 +65,6 @@ function registerProject(plop: NodePlopAPI) {
         { folder: 'root', destination: rootDestination },
         { folder: 'app', destination: appDestination },
       ]
-      if (cloudflare) {
-        templateEntries.push({ folder: 'app/cloudflare', destination: appDestination })
-      }
       if (monorepo) {
         templateEntries.push({ folder: 'monorepo', destination: rootDestination })
         if (hasRootTsFiles) templateEntries.push({ folder: 'monorepo/tsconfig', destination: rootDestination })
@@ -114,16 +93,11 @@ function registerProject(plop: NodePlopAPI) {
             scopeWord,
             hasRootTsFiles,
             uiImportBeforeTanstack,
-            nitro,
-            cloudflare,
-            workerName,
-            cloudflareCompatibilityDate,
             oxlint: tools.has('oxlint'),
             oxfmt: tools.has('oxfmt'),
             cspell: tools.has('cspell'),
             knip: tools.has('knip'),
             varlock: tools.has('varlock'),
-            hasEnvFiles,
             lefthook: tools.has('lefthook'),
             reactCompiler: tools.has('react-compiler'),
             githubActions: tools.has('github-actions'),
@@ -135,12 +109,11 @@ function registerProject(plop: NodePlopAPI) {
         })
       }
       actions.push(async () => {
-        const manifestOptions = cloudflare ? { nodeEngine: '>=24.22.0' } : undefined
         if (monorepo) {
-          const catalog = await mergeMonorepoPackageJsons(staging, selected, manifestOptions)
+          const catalog = await mergeMonorepoPackageJsons(staging, selected)
           await configureWorkspace(staging, catalog)
         } else {
-          await mergePackageJson(staging, selected, manifestOptions)
+          await mergePackageJson(staging, selected)
         }
         writeProjectFiles(staging, destination)
         return 'Project files created'

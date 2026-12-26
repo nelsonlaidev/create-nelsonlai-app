@@ -29,19 +29,15 @@ async function readManifest(file: string): Promise<PackageManifest> {
   return JSON.parse(await readFile(file, 'utf-8')) as PackageManifest
 }
 
-export async function mergePackageJson(directory: string, features: Feature[], options?: { nodeEngine?: string }) {
+export async function mergePackageJson(directory: string, features: Feature[]) {
   const file = path.join(directory, 'package.json')
   const manifest = await readManifest(file)
-  applyFeatures(manifest, features, { rootMetadata: true, defaultTypecheck: true, nodeEngine: options?.nodeEngine })
+  applyFeatures(manifest, features, { rootMetadata: true, defaultTypecheck: true })
   await resolveManifestVersions([manifest])
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
-export async function mergeMonorepoPackageJsons(
-  directory: string,
-  features: Feature[],
-  options?: { nodeEngine?: string },
-) {
+export async function mergeMonorepoPackageJsons(directory: string, features: Feature[]) {
   const rootFile = path.join(directory, 'package.json')
   const webFile = path.join(directory, 'apps/web/package.json')
   const uiFile = path.join(directory, 'packages/ui/package.json')
@@ -51,7 +47,7 @@ export async function mergeMonorepoPackageJsons(
   const rootFeatures = features.filter(({ scope }) => scope === 'root')
   const appFeatures = features.filter(({ scope }) => scope === 'app')
 
-  applyFeatures(root, rootFeatures, { rootMetadata: true, nodeEngine: options?.nodeEngine })
+  applyFeatures(root, rootFeatures, { rootMetadata: true })
   for (const feature of appFeatures) {
     mergeField(root, 'scripts', feature.monorepoRootScripts, feature.name)
   }
@@ -87,11 +83,11 @@ function mergeField(
 function applyFeatures(
   manifest: PackageManifest,
   features: Feature[],
-  options: { rootMetadata?: boolean; defaultTypecheck?: boolean; nodeEngine?: string } = {},
+  options: { rootMetadata?: boolean; defaultTypecheck?: boolean } = {},
 ) {
   if (options.rootMetadata) {
     manifest.engines ??= {}
-    manifest.engines.node ??= options.nodeEngine ?? '>=24.15.0'
+    manifest.engines.node ??= '>=24.15.0'
     manifest.packageManager ??= generatorPackage.packageManager
   }
   if (options.defaultTypecheck) {
