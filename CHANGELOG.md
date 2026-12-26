@@ -1,3 +1,17 @@
+## create-nelsonlai-app@0.7.0
+
+### Remove Cloudflare Workers support and the `--runtime` option
+
+Generated projects now always use Nitro. Remove `--runtime nitro` from existing scripts.
+
+### Remove Next.js support and the `--framework` option
+
+The CLI now scaffolds TanStack Start projects without a framework prompt. Remove `--framework tanstack-start` from existing scripts.
+
+### Remove Panda CSS support and the `--styling` option
+
+Every generated project now includes Tailwind CSS, even with `--features ""`. Remove `--styling` and its value from existing scripts.
+
 ## create-nelsonlai-app@0.6.0
 
 ### Add a styling option and make Panda CSS the default
