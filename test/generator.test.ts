@@ -23,10 +23,10 @@ import generatorPackage from '../package.json' with { type: 'json' }
 
 const bin = fileURLToPath(new URL(`../${generatorPackage.bin['create-nelsonlai-app']}`, import.meta.url))
 
-function expectDependencyVersions(manifest: Required<PackageManifest>) {
-  const { typescript, ...devDependencies } = manifest.devDependencies
+function expectDependencyVersions(versions: Record<string, string>) {
+  const { typescript, ...dependencies } = versions
   expect(typescript).toMatch(/^6\.0\.\d+$/)
-  for (const [name, version] of Object.entries({ ...manifest.dependencies, ...devDependencies })) {
+  for (const [name, version] of Object.entries(dependencies)) {
     expect(version).toBe(name === 'nitro' ? '3.1.0-rc.1' : '9.8.7')
   }
 }
@@ -208,7 +208,7 @@ test.each(featureSelections)(
     ) as Required<PackageManifest>
 
     expect(manifest.name).toBe(name)
-    expectDependencyVersions(manifest)
+    expectDependencyVersions({ ...manifest.dependencies, ...manifest.devDependencies })
     expect(manifest.engines.node).toBe('>=24.15.0')
     expect(manifest.packageManager).toBe(generatorPackage.packageManager)
 
@@ -286,6 +286,8 @@ test.each(featureSelections)(
       allowBuilds: Record<string, boolean>
     }
     expect(workspace.saveExact).toBe(true)
+    expect(workspace).not.toHaveProperty('catalog')
+    expect(workspace).not.toHaveProperty('catalogMode')
     expect(workspace.allowBuilds.esbuild).toBe(true)
     expect(workspace.allowBuilds.lefthook).toBe(defaults ? true : undefined)
 
@@ -461,7 +463,8 @@ test('configureWorkspace keeps existing pnpm build settings', async () => {
   expect(parse(await readFile(file, 'utf-8'))).toStrictEqual({
     packages: ['.'],
     allowBuilds: { esbuild: true, lefthook: true },
-    catalog: { vite: '1.2.3' },
+    catalogMode: 'strict',
+    catalog: { unused: 'prune', entries: { vite: '1.2.3' } },
   })
 })
 
@@ -725,7 +728,7 @@ test.each(monorepoVariants)(
     expect(rootManifest.scripts['typecheck:root']).toBe(defaults ? 'tsc --noEmit' : undefined)
     expect(rootManifest.scripts['env:check']).toBe(defaults ? 'turbo run env:check' : undefined)
     expect(rootManifest.scripts['env:generate']).toBe(defaults ? 'turbo run env:generate' : undefined)
-    expect(rootManifest.devDependencies.turbo).toBe('9.8.7')
+    expect(rootManifest.devDependencies.turbo).toBe('catalog:')
     expect(rootManifest.devDependencies.typescript).toBe('catalog:')
     expect(rootManifest.devDependencies['@nelsonlaidev/typescript-config']).toBe(defaults ? 'catalog:' : undefined)
     expect(rootManifest.devDependencies.varlock).toBeUndefined()
@@ -768,8 +771,8 @@ test.each(monorepoVariants)(
     expect(webManifest.devDependencies['@types/node']).toBe('catalog:')
     expect(webManifest.devDependencies['@types/react']).toBe('catalog:')
     expect(webManifest.devDependencies.tailwindcss).toBeUndefined()
-    expect(webManifest.devDependencies['@tailwindcss/vite']).toBe('9.8.7')
-    expect(webManifest.dependencies.nitro).toBe('3.1.0-rc.1')
+    expect(webManifest.devDependencies['@tailwindcss/vite']).toBe('catalog:')
+    expect(webManifest.dependencies.nitro).toBe('catalog:')
     expect(webManifest.dependencies.varlock).toBe(defaults ? 'catalog:' : undefined)
     expect(webManifest.devDependencies.vite).toBe('catalog:')
     expect(webManifest).not.toHaveProperty('engines')
@@ -777,12 +780,13 @@ test.each(monorepoVariants)(
 
     const workspaceRaw = await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf-8')
     expect(workspaceRaw).toContain('\nsaveExact: true\n\n')
-    expect(workspaceRaw).toContain('\n\ncatalog:\n')
+    expect(workspaceRaw).toContain('\n\ncatalog:\n  unused: prune\n  entries:\n')
     const workspace = parse(workspaceRaw) as {
       packages: string[]
       saveExact: boolean
       allowBuilds: Record<string, boolean>
-      catalog: Record<string, string>
+      catalogMode: string
+      catalog: { entries: Record<string, string>; unused: string }
     }
     expect(workspace.packages).toStrictEqual(['apps/*', 'packages/*'])
     expect(workspace.saveExact).toBe(true)
@@ -792,16 +796,22 @@ test.each(monorepoVariants)(
       ...(defaults ? { lefthook: true } : {}),
     })
     expect(workspace).not.toHaveProperty('overrides')
-    expect(workspace.catalog).toStrictEqual({
-      '@nelsonlaidev/typescript-config': '9.8.7',
-      '@types/node': '9.8.7',
-      '@types/react': '9.8.7',
-      react: '9.8.7',
-      tailwindcss: '9.8.7',
-      typescript: generatorPackage.devDependencies.typescript,
-      ...(defaults ? { varlock: '9.8.7' } : {}),
-      vite: '9.8.7',
-    })
+    expect(workspace.catalogMode).toBe('strict')
+    expect(workspace.catalog.unused).toBe('prune')
+
+    const packages = new Set<string>()
+    const manifests: PackageManifest[] = [rootManifest, webManifest, uiManifest]
+    for (const manifest of manifests) {
+      for (const dependencies of [manifest.dependencies, manifest.devDependencies]) {
+        for (const [dependency, version] of Object.entries(dependencies ?? {})) {
+          if (dependency === `${scope}/ui`) continue
+          expect(version).toBe('catalog:')
+          packages.add(dependency)
+        }
+      }
+    }
+    expect(new Set(Object.keys(workspace.catalog.entries))).toStrictEqual(packages)
+    expectDependencyVersions(workspace.catalog.entries)
 
     const turbo = JSON.parse(await readFile(path.join(project, 'turbo.json'), 'utf-8')) as {
       tasks: Record<string, { dependsOn?: string[]; inputs?: string[]; outputs?: string[] }>
