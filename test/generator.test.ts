@@ -88,6 +88,7 @@ test('the CLI handles help and argument errors before prompting or creating file
   expect(help.stdout).toContain('Path to the project directory')
   for (const flag of [
     '--runtime',
+    '--styling',
     '--monorepo',
     '--no-monorepo',
     '--scope',
@@ -102,6 +103,7 @@ test('the CLI handles help and argument errors before prompting or creating file
   await Promise.all(
     [
       { args: ['first', 'second'], message: /too many arguments/ },
+      { args: ['--styling', 'invalid'], message: /Unknown styling/ },
       { args: ['--unknown'], message: /unknown option/ },
       { args: ['--framework'], message: /argument missing/ },
       { args: ['--runtime'], message: /argument missing/ },
@@ -137,7 +139,7 @@ test('the CLI handles help and argument errors before prompting or creating file
   expect(await readdir(dir.path)).toStrictEqual([])
 })
 
-test('the project prompt preselects all features except Dependabot and accepts an explicit subset or none', async () => {
+test('the project prompt defaults to Panda CSS and accepts an explicit subset or none', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-prompts-'))
   const plop = await nodePlop(fileURLToPath(new URL('../dist/plopfile.js', import.meta.url)), {
     destBasePath: dir.path,
@@ -173,6 +175,7 @@ test('the project prompt preselects all features except Dependabot and accepts a
 
   expect(prompts.find(({ name }) => name === 'monorepo')?.default).toBe(false)
   expect(prompts.find(({ name }) => name === 'scope')?.default).toBe('@repo')
+  expect(prompts.find(({ name }) => name === 'styling')?.default).toBe('pandacss')
   const rawChoices = prompts.find(({ name }) => name === 'features')?.choices
   const nitroChoices =
     typeof rawChoices === 'function'
@@ -181,16 +184,20 @@ test('the project prompt preselects all features except Dependabot and accepts a
   const cloudflareChoices =
     typeof rawChoices === 'function' ? rawChoices({ framework: 'tanstack-start', runtime: 'cloudflare' }) : []
 
+  expect(nitroChoices.map(({ value }) => value)).not.toContain('pandacss')
+  expect(nitroChoices.map(({ value }) => value)).not.toContain('tailwindcss')
   expect(nitroChoices.filter(({ checked }) => checked).map(({ value }) => value)).toStrictEqual(
-    features.map(({ name }) => name).filter((name) => name !== 'dependabot'),
+    features.map(({ name }) => name).filter((name) => !['dependabot', 'tailwindcss', 'pandacss'].includes(name)),
   )
   expect(nitroChoices).toContainEqual(expect.objectContaining({ value: 'dependabot', checked: false }))
   expect(cloudflareChoices.map(({ value }) => value)).not.toContain('varlock')
   expect(cloudflareChoices.filter(({ checked }) => checked).map(({ value }) => value)).toStrictEqual(
-    features.map(({ name }) => name).filter((name) => name !== 'dependabot' && name !== 'varlock'),
+    features
+      .map(({ name }) => name)
+      .filter((name) => !['dependabot', 'tailwindcss', 'pandacss'].includes(name) && name !== 'varlock'),
   )
 
-  for (const selected of [['agents'], ['dependabot'], ['tailwindcss'], ['oxlint', 'oxfmt'], []]) {
+  for (const selected of [['agents'], ['dependabot'], ['oxlint', 'oxfmt'], []]) {
     // The cases share an interactive prompt instance.
     // oxlint-disable-next-line no-await-in-loop
     const answers = (await project.runPrompts([
@@ -199,6 +206,7 @@ test('the project prompt preselects all features except Dependabot and accepts a
       '_',
       'no',
       '_',
+      'pandacss',
       selected.join(','),
       'no',
       'no',
@@ -209,7 +217,7 @@ test('the project prompt preselects all features except Dependabot and accepts a
 
   if (runtimePrompt) runtimePrompt.when = true
   await expect(
-    project.runPrompts(['demo', 'tanstack-start', 'cloudflare', 'no', '_', 'varlock', 'no', 'no']),
+    project.runPrompts(['demo', 'tanstack-start', 'cloudflare', 'no', '_', 'none', 'varlock', 'no', 'no']),
   ).rejects.toThrow(/varlock/)
 
   expect(normalizeScope('acme')).toBe('@acme')
@@ -317,7 +325,7 @@ test.each(featureSelections)(
     expect(manifest.devDependencies['@nelsonlaidev/typescript-config']).toBeTruthy()
     expect(manifest.devDependencies.vite).toBeUndefined()
 
-    for (const dependency of ['tailwindcss', '@tailwindcss/postcss']) {
+    for (const dependency of ['@pandacss/dev', 'postcss']) {
       expect(dependency in manifest.devDependencies).toBe(defaults)
     }
 
@@ -418,7 +426,7 @@ test.each(featureSelections)(
       expect(manifest.devDependencies).not.toHaveProperty(dependency)
     }
 
-    for (const dependency of ['tailwindcss', '@tailwindcss/vite']) {
+    for (const dependency of ['@pandacss/dev', '@pandacss/vite']) {
       expect(dependency in manifest.devDependencies).toBe(defaults)
     }
 
@@ -483,6 +491,7 @@ test.each(featureSelections)(
       ...(defaults ? { format: 'oxfmt', 'format:check': 'oxfmt --check', 'hooks:install': 'lefthook install' } : {}),
       ...(knip ? { knip: 'knip' } : {}),
       ...(defaults ? { lint: 'oxlint', 'lint:fix': 'oxlint --fix' } : {}),
+      ...(defaults ? { prepare: 'panda codegen' } : {}),
       preview: 'vite preview',
       ...(defaults ? { spellcheck: 'cspell lint --no-progress' } : {}),
       typecheck: 'tsc --noEmit',
@@ -965,10 +974,79 @@ test('an installation failure prints the path to the generated project', async (
   expect(await readFile(path.join(dir.path, 'Apps Folder/web/package.json'), 'utf-8')).toContain('"name": "web"')
 })
 
+test.each([
+  ['--styling', 'none', '--features', 'tailwindcss'],
+  ['--styling', 'pandacss', '--features', 'tailwindcss'],
+  ['--features', 'tailwindcss,pandacss'],
+])('rejects conflicting styling options %s %s %s %s', async (...args) => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-conflict-'))
+  const result = await execa(
+    process.execPath,
+    [bin, 'demo', '--framework', 'nextjs', '--no-install', '--no-git', ...args],
+    { cwd: dir.path, reject: false },
+  )
+  expect(result.exitCode).toBe(1)
+  expect(result.stderr).toContain('conflicts with')
+  expect(await readdir(dir.path)).toStrictEqual([])
+})
+
+test.each(frameworks)('configures Panda CSS in the %s web workspace', async (framework) => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-panda-'))
+  await execa(
+    process.execPath,
+    [
+      bin,
+      'demo',
+      '--framework',
+      framework,
+      '--monorepo',
+      '--no-install',
+      '--no-git',
+      '--styling',
+      'pandacss',
+      '--features',
+      'oxlint',
+    ],
+    { cwd: dir.path },
+  )
+  const web = path.join(dir.path, 'demo/apps/web')
+  const manifest = JSON.parse(await readFile(path.join(web, 'package.json'), 'utf-8')) as Required<PackageManifest>
+  expect(manifest.scripts.prepare).toBe('panda codegen')
+  expect(manifest.devDependencies['@pandacss/dev']).toBe('9.8.7')
+  expect(manifest.devDependencies.tailwindcss).toBeUndefined()
+  expect(await readFile(path.join(web, '.gitignore'), 'utf-8')).toContain('styled-system/')
+  expect(await readFile(path.join(web, 'panda.config.ts'), 'utf-8')).toContain('../../packages/ui/src/**/*.{ts,tsx}')
+  expect(await readFile(path.join(web, tailwindStylesheets[framework]), 'utf-8')).toContain(
+    '@layer reset, base, tokens, recipes, utilities;',
+  )
+  const nextjs = framework === 'nextjs'
+  const config = await readFile(path.join(web, nextjs ? 'postcss.config.mjs' : 'vite.config.ts'), 'utf-8')
+  expect(config).toContain(nextjs ? '@pandacss/dev/postcss' : 'pandacss(),')
+  expect(config).not.toContain('tailwindcss')
+})
+
+test.each([
+  { args: ['--features', 'tailwindcss,oxlint'], tailwind: true },
+  { args: ['--styling', 'none'], tailwind: false },
+])('honors styling selection $args', async ({ args, tailwind }) => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-styling-'))
+  await execa(process.execPath, [bin, 'demo', '--framework', 'nextjs', '--no-install', '--no-git', ...args], {
+    cwd: dir.path,
+  })
+  const project = path.join(dir.path, 'demo')
+  const manifest = JSON.parse(await readFile(path.join(project, 'package.json'), 'utf-8')) as Required<PackageManifest>
+  expect('tailwindcss' in manifest.devDependencies).toBe(tailwind)
+  expect('eslint-plugin-better-tailwindcss' in manifest.devDependencies).toBe(tailwind)
+  expect(manifest.devDependencies['@pandacss/dev']).toBeUndefined()
+  expect(manifest.scripts.prepare).toBeUndefined()
+  const files = await readdir(project)
+  expect(files.includes('postcss.config.mjs')).toBe(tailwind)
+})
+
 const monorepoVariants = [
-  { label: 'defaults', args: ['--monorepo'], scope: '@repo', defaults: true },
+  { label: 'tailwind', args: ['--monorepo', '--styling', 'tailwindcss'], scope: '@repo', defaults: true },
   { label: 'minimal', args: ['--monorepo', '--features', ''], scope: '@repo', defaults: false },
-  { label: 'custom-scope', args: ['--scope', 'acme/'], scope: '@acme', defaults: true },
+  { label: 'custom-scope', args: ['--scope', 'acme/', '--styling', 'tailwindcss'], scope: '@acme', defaults: true },
 ]
 
 test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({ framework, ...variant }))))(
@@ -1136,7 +1214,19 @@ test.each([
 
     await execa(
       process.execPath,
-      [bin, 'demo', '--framework', framework, '--monorepo', '--scope', scope, '--no-git', '--no-install'],
+      [
+        bin,
+        'demo',
+        '--framework',
+        framework,
+        '--monorepo',
+        '--scope',
+        scope,
+        '--styling',
+        'tailwindcss',
+        '--no-git',
+        '--no-install',
+      ],
       { cwd: dir.path, env: { PATH: '' } },
     )
 

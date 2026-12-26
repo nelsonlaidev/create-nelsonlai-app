@@ -1,7 +1,13 @@
 import type { PlopGeneratorConfig } from 'plop'
 import type { Framework, TanstackStartRuntime } from '@/core/feature-resolver'
 
-import { defaultTanstackStartRuntime, features, isFeatureSupported } from '@/core/feature-resolver'
+import {
+  defaultStyling,
+  defaultTanstackStartRuntime,
+  features,
+  isFeatureSupported,
+  stylingChoices,
+} from '@/core/feature-resolver'
 import { validateProjectDirectory } from '@/core/project-directory'
 
 export const defaultScope = '@repo'
@@ -30,6 +36,7 @@ export type ProjectAnswers = {
   runtime?: TanstackStartRuntime
   monorepo: boolean
   scope?: string
+  styling: string
   features: string[]
   git: boolean
   install: boolean
@@ -94,7 +101,8 @@ const featuresPrompt: FeatureCheckboxPrompt = {
   type: 'checkbox',
   name: 'features',
   message: 'Project features',
-  choices: (answers: Partial<ProjectAnswers>) => buildFeatureChoices(answers),
+  choices: (answers: Partial<ProjectAnswers>) =>
+    buildFeatureChoices(answers).filter(({ value }) => !stylingChoices.some((choice) => choice.value === value)),
   bypass: bypassFeaturePrompt,
   validate: validateFeatureSelection,
 }
@@ -142,6 +150,13 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
       when: (answers: Partial<ProjectAnswers>) => Boolean(answers.monorepo),
       filter: normalizeScope,
       validate: validateScope,
+    },
+    {
+      type: 'list',
+      name: 'styling',
+      message: 'Styling',
+      choices: stylingChoices,
+      default: defaultStyling,
     },
     featuresPrompt,
     { type: 'confirm', name: 'git', message: 'Initialize Git and create the initial commit?', default: true },

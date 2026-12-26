@@ -1,7 +1,9 @@
 {{#if cloudflare}}
 import { cloudflare } from '@cloudflare/vite-plugin'
 {{/if}}
-{{#if tailwindcss}}
+{{#if pandacss}}
+import pandacss from '@pandacss/vite'
+{{else if tailwindcss}}
 import tailwindcss from '@tailwindcss/vite'
 {{/if}}
 import { devtools } from '@tanstack/devtools-vite'
@@ -24,7 +26,9 @@ export default defineConfig({
 {{#if cloudflare}}
     cloudflare(),
 {{/if}}
-{{#if tailwindcss}}
+{{#if pandacss}}
+    pandacss(),
+{{else if tailwindcss}}
     tailwindcss(),
 {{/if}}
     devtools(),

@@ -50,6 +50,7 @@ function registerProject(plop: NodePlopAPI) {
         runtime: rawRuntime,
         monorepo,
         scope: rawScope,
+        styling,
         features,
         git,
         install,
@@ -65,11 +66,17 @@ function registerProject(plop: NodePlopAPI) {
       const workerName = cloudflare ? normalizeWorkerName(name) : ''
       const cloudflareCompatibilityDate = cloudflare ? new Date().toISOString().slice(0, 10) : ''
       const scope = monorepo ? normalizeScope(rawScope ?? defaultScope) : ''
-      const selected = resolveFeatures(framework, features, monorepo, runtime)
+      const selected = resolveFeatures(
+        framework,
+        styling === 'none' ? features : [...features, styling],
+        monorepo,
+        runtime,
+      )
       const tools = new Set(selected.map((feature) => feature.name))
       const hasEnvFiles = tools.has('varlock') || cloudflare
       const vscodeExtensions = [...new Set(selected.flatMap((feature) => feature.vscodeExtension ?? []))].toSorted()
       const tailwindcss = tools.has('tailwindcss')
+      const pandacss = tools.has('pandacss')
       const hasRootTsFiles = tools.has('oxlint') || tools.has('oxfmt') || tools.has('knip')
       const rawScopeWord = scope.slice(1)
       const scopeWord = monorepo && rawScopeWord !== 'repo' && rawScopeWord !== name ? rawScopeWord : ''
@@ -99,9 +106,9 @@ function registerProject(plop: NodePlopAPI) {
           folder: `features/${feature.name}`,
           destination: feature.scope === 'app' ? appDestination : rootDestination,
         })
-      }
-      if (framework === 'nextjs' && tailwindcss) {
-        templateEntries.push({ folder: 'features/tailwindcss/nextjs', destination: appDestination })
+        if (framework === 'nextjs' && (feature.name === 'tailwindcss' || feature.name === 'pandacss')) {
+          templateEntries.push({ folder: `features/${feature.name}/nextjs`, destination: appDestination })
+        }
       }
 
       for (const { folder, destination: targetDestination } of templateEntries) {
@@ -137,6 +144,8 @@ function registerProject(plop: NodePlopAPI) {
             vscode: tools.has('vscode'),
             vscodeExtensions,
             tailwindcss,
+            pandacss,
+            hasStyles: tailwindcss || pandacss,
             tailwindStylesheet: tailwindStylesheets[framework],
           },
         })

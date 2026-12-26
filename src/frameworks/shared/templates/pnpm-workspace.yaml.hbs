@@ -7,6 +7,9 @@ packages:
 {{/if}}
 
 allowBuilds:
+{{#if pandacss}}
+  '@parcel/watcher': true
+{{/if}}
 {{#if tanstackStart}}
   esbuild: true
 {{/if}}

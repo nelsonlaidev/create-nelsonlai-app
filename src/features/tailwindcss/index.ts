@@ -11,7 +11,7 @@ export const tailwindcss: Feature = {
   description: 'Style the app with Tailwind CSS',
   scope: 'app',
   frameworks: ['nextjs', 'tanstack-start'],
-  checked: true,
+  checked: false,
   additionalPackages: (framework, _selected, monorepo): Pick<Feature, 'devDependencies'> => {
     const integration = framework === 'nextjs' ? '@tailwindcss/postcss' : '@tailwindcss/vite'
     return {
