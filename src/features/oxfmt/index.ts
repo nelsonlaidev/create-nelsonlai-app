@@ -5,7 +5,6 @@ export const oxfmt: Feature = {
   vscodeExtension: 'oxc.oxc-vscode',
   description: 'Format source files',
   scope: 'root',
-  frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
   packageType: 'module',
   devDependencies: { '@nelsonlaidev/oxfmt-config': 'latest', oxfmt: 'latest' },

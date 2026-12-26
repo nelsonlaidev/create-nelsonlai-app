@@ -10,17 +10,12 @@ allowBuilds:
 {{#if pandacss}}
   '@parcel/watcher': true
 {{/if}}
-{{#if tanstackStart}}
   esbuild: true
-{{/if}}
 {{#if lefthook}}
   lefthook: true
 {{/if}}
 {{#if tailwindcss}}
   lightningcss: true
-{{/if}}
-{{#if nextjs}}
-  sharp: true
 {{/if}}
 {{#if cloudflare}}
   workerd: true

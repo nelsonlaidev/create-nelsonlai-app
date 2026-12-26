@@ -5,7 +5,6 @@ export const oxlint: Feature = {
   vscodeExtension: 'oxc.oxc-vscode',
   description: 'Lint JavaScript and TypeScript',
   scope: 'root',
-  frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
   packageType: 'module',
   devDependencies: {
@@ -15,10 +14,8 @@ export const oxlint: Feature = {
     oxlint: 'latest',
     'oxlint-tsgolint': 'latest',
   },
-  additionalPackages: (_framework, selected) =>
-    selected.includes('tailwindcss')
-      ? { devDependencies: { 'eslint-plugin-better-tailwindcss': 'latest' } }
-      : undefined,
+  additionalDevDependencies: (selected) =>
+    selected.includes('tailwindcss') ? { 'eslint-plugin-better-tailwindcss': 'latest' } : undefined,
   scripts: { lint: 'oxlint', 'lint:fix': 'oxlint --fix' },
   preCommit: {
     glob: '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',

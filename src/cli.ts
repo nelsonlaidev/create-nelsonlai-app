@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import type { Framework, TanstackStartRuntime } from '@/core/feature-resolver'
 import type { ProjectAnswers } from '@/prompts/project'
 
 import { existsSync } from 'node:fs'
@@ -14,7 +13,6 @@ import {
   defaultStyling,
   defaultTanstackStartRuntime,
   features,
-  frameworks,
   getDefaultFeatureNames,
   stylingChoices,
   tanstackStartRuntimes,
@@ -24,9 +22,8 @@ import { defaultScope } from '@/prompts/project'
 const styles = stylingChoices.map(({ value }) => value)
 const featureChoices = features.map(({ name }) => name)
 const program = new Command('create-nelsonlai-app')
-  .description('Scaffold a Next.js or TanStack Start project.')
+  .description('Scaffold a TanStack Start project.')
   .argument('[project-directory]', 'Path to the project directory')
-  .option('--framework <name>', `Project framework: ${frameworks.join(' or ')}`)
   .option(
     '--runtime <name>',
     `TanStack Start runtime: ${tanstackStartRuntimes.join(' or ')} (default: "${defaultTanstackStartRuntime}")`,
@@ -43,7 +40,6 @@ const program = new Command('create-nelsonlai-app')
   .parse()
 
 const options = program.opts<{
-  framework?: string
   runtime?: string
   monorepo?: boolean
   scope?: string
@@ -54,30 +50,22 @@ const options = program.opts<{
 }>()
 
 try {
-  if (options.framework !== undefined && options.framework !== 'tanstack-start' && options.runtime !== undefined) {
-    throw new Error('--runtime can only be used with --framework tanstack-start.')
-  }
   if (options.monorepo === false && options.scope !== undefined) {
     throw new Error('--scope cannot be used with --no-monorepo.')
   }
 
-  const frameworkOption = options.framework ?? (options.runtime === undefined ? undefined : 'tanstack-start')
-  const runtimeBypass =
-    options.runtime ??
-    (frameworkOption === 'tanstack-start' && !process.stdin.isTTY ? defaultTanstackStartRuntime : '_')
+  const runtime = tanstackStartRuntimes.find((name) => name === options.runtime)
+  if (options.runtime !== undefined && !runtime) {
+    throw new Error(`Unknown runtime: ${options.runtime}. Choose ${tanstackStartRuntimes.join(' or ')}.`)
+  }
+  const runtimeBypass = runtime ?? (process.stdin.isTTY ? '_' : defaultTanstackStartRuntime)
   const monorepoOption = options.monorepo ?? (options.scope === undefined ? undefined : true)
   const monorepoBypass = monorepoOption?.toString() ?? (process.stdin.isTTY ? '_' : 'false')
   const scopeBypass = options.scope ?? (monorepoOption && !process.stdin.isTTY ? defaultScope : '_')
 
-  const resolvedFramework =
-    frameworkOption && frameworks.includes(frameworkOption as Framework) ? (frameworkOption as Framework) : undefined
-  const resolvedRuntime =
-    runtimeBypass !== '_' && tanstackStartRuntimes.includes(runtimeBypass as TanstackStartRuntime)
-      ? (runtimeBypass as TanstackStartRuntime)
-      : undefined
   const featuresBypass =
     options.features ??
-    (process.stdin.isTTY ? '_' : getDefaultFeatureNames(resolvedFramework, resolvedRuntime).join(','))
+    (process.stdin.isTTY ? '_' : getDefaultFeatureNames(runtime ?? defaultTanstackStartRuntime).join(','))
 
   if (options.styling !== undefined && !styles.includes(options.styling)) {
     throw new Error(`Unknown styling: ${options.styling}. Choose ${styles.join(', ')}.`)
@@ -91,19 +79,12 @@ try {
     force: false,
   })
   const generator = plop.getGenerator('project')
-  if (Array.isArray(generator.prompts)) {
-    if (runtimeBypass !== '_') {
-      const runtimePrompt = generator.prompts.find((prompt) => prompt.name === 'runtime')
-      if (runtimePrompt) runtimePrompt.when = true
-    }
-    if (scopeBypass !== '_') {
-      const scopePrompt = generator.prompts.find((prompt) => prompt.name === 'scope')
-      if (scopePrompt) scopePrompt.when = true
-    }
+  if (scopeBypass !== '_' && Array.isArray(generator.prompts)) {
+    const scopePrompt = generator.prompts.find((prompt) => prompt.name === 'scope')
+    if (scopePrompt) scopePrompt.when = true
   }
   const answers = (await generator.runPrompts([
     program.args[0] ?? '_',
-    frameworkOption ?? '_',
     runtimeBypass,
     monorepoBypass,
     scopeBypass,

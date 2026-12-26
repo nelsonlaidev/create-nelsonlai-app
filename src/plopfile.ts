@@ -5,9 +5,8 @@ import type { ProjectAnswers } from '@/prompts/project'
 import { configureWorkspace, formatWorkspaceFile } from '@/actions/configure-workspace'
 import { mergeMonorepoPackageJsons, mergePackageJson } from '@/actions/merge-package-json'
 import { formatSetupCommands, runSetupCommands } from '@/actions/setup-commands'
-import { defaultTanstackStartRuntime, resolveFeatures } from '@/core/feature-resolver'
+import { resolveFeatures } from '@/core/feature-resolver'
 import { writeProjectFiles } from '@/core/project-directory'
-import { tailwindStylesheets } from '@/features/tailwindcss'
 import { defaultScope, normalizeScope, projectPrompts } from '@/prompts/project'
 
 const importCollator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
@@ -39,15 +38,14 @@ function normalizeWorkerName(input: string) {
 function registerProject(plop: NodePlopAPI) {
   const base = plop.getDestBasePath()
   plop.setGenerator('project', {
-    description: 'Create a Next.js or TanStack Start project',
+    description: 'Create a TanStack Start project',
     prompts: projectPrompts(base),
     actions(answers) {
       if (!answers) throw new Error('Missing project answers.')
       const {
         name,
         destination,
-        framework,
-        runtime: rawRuntime,
+        runtime,
         monorepo,
         scope: rawScope,
         styling,
@@ -60,18 +58,12 @@ function registerProject(plop: NodePlopAPI) {
         destination: string
         staging: string
       }
-      const runtime = framework === 'tanstack-start' ? (rawRuntime ?? defaultTanstackStartRuntime) : undefined
       const nitro = runtime === 'nitro'
       const cloudflare = runtime === 'cloudflare'
       const workerName = cloudflare ? normalizeWorkerName(name) : ''
       const cloudflareCompatibilityDate = cloudflare ? new Date().toISOString().slice(0, 10) : ''
       const scope = monorepo ? normalizeScope(rawScope ?? defaultScope) : ''
-      const selected = resolveFeatures(
-        framework,
-        styling === 'none' ? features : [...features, styling],
-        monorepo,
-        runtime,
-      )
+      const selected = resolveFeatures(styling === 'none' ? features : [...features, styling], monorepo, runtime)
       const tools = new Set(selected.map((feature) => feature.name))
       const hasEnvFiles = tools.has('varlock') || cloudflare
       const vscodeExtensions = [...new Set(selected.flatMap((feature) => feature.vscodeExtension ?? []))].toSorted()
@@ -83,17 +75,16 @@ function registerProject(plop: NodePlopAPI) {
       const uiImportBeforeTanstack = monorepo
         ? importSortCompare(`${scope}/ui/components/counter`, '@tanstack/react-router') < 0
         : false
-      const actions: ActionType[] = [`Creating ${name} with ${framework}${monorepo ? ' (monorepo)' : ''}...`]
+      const actions: ActionType[] = [`Creating ${name} with TanStack Start${monorepo ? ' (monorepo)' : ''}...`]
 
       const rootDestination = '{{{staging}}}'
       const appDestination = monorepo ? '{{{staging}}}/apps/web' : '{{{staging}}}'
       const templateEntries: Array<{ folder: string; destination: string }> = [
-        { folder: 'frameworks/shared', destination: rootDestination },
-        { folder: `frameworks/${framework}/root`, destination: rootDestination },
-        { folder: `frameworks/${framework}`, destination: appDestination },
+        { folder: 'root', destination: rootDestination },
+        { folder: 'app', destination: appDestination },
       ]
       if (cloudflare) {
-        templateEntries.push({ folder: 'frameworks/tanstack-start/cloudflare', destination: appDestination })
+        templateEntries.push({ folder: 'app/cloudflare', destination: appDestination })
       }
       if (monorepo) {
         templateEntries.push({ folder: 'monorepo', destination: rootDestination })
@@ -106,9 +97,6 @@ function registerProject(plop: NodePlopAPI) {
           folder: `features/${feature.name}`,
           destination: feature.scope === 'app' ? appDestination : rootDestination,
         })
-        if (framework === 'nextjs' && (feature.name === 'tailwindcss' || feature.name === 'pandacss')) {
-          templateEntries.push({ folder: `features/${feature.name}/nextjs`, destination: appDestination })
-        }
       }
 
       for (const { folder, destination: targetDestination } of templateEntries) {
@@ -126,8 +114,6 @@ function registerProject(plop: NodePlopAPI) {
             scopeWord,
             hasRootTsFiles,
             uiImportBeforeTanstack,
-            nextjs: framework === 'nextjs',
-            tanstackStart: framework === 'tanstack-start',
             nitro,
             cloudflare,
             workerName,
@@ -145,33 +131,23 @@ function registerProject(plop: NodePlopAPI) {
             vscodeExtensions,
             tailwindcss,
             pandacss,
-            hasStyles: tailwindcss || pandacss,
-            tailwindStylesheet: tailwindStylesheets[framework],
           },
         })
       }
       actions.push(async () => {
         const manifestOptions = cloudflare ? { nodeEngine: '>=24.22.0' } : undefined
         if (monorepo) {
-          const { web, catalog } = await mergeMonorepoPackageJsons(staging, selected, manifestOptions)
-          await configureWorkspace(staging, web.dependencies?.['@varlock/nextjs-integration'], catalog)
+          const catalog = await mergeMonorepoPackageJsons(staging, selected, manifestOptions)
+          await configureWorkspace(staging, catalog)
         } else {
-          const manifest = await mergePackageJson(staging, selected, manifestOptions)
-          await configureWorkspace(staging, manifest.dependencies?.['@varlock/nextjs-integration'])
+          await mergePackageJson(staging, selected, manifestOptions)
         }
         writeProjectFiles(staging, destination)
         return 'Project files created'
       })
       const pnpmCommands: SetupCommand[] = [['pnpm', 'install']]
       if (tools.has('varlock')) pnpmCommands.push(['pnpm', 'run', 'env:generate'])
-      if (framework === 'tanstack-start') pnpmCommands.push(['pnpm', 'build'])
-      if (framework === 'nextjs') {
-        pnpmCommands.push(
-          monorepo
-            ? ['pnpm', '--filter', `${scope}/web`, 'exec', 'next', 'typegen']
-            : ['pnpm', 'exec', 'next', 'typegen'],
-        )
-      }
+      pnpmCommands.push(['pnpm', 'build'])
       if (tools.has('oxfmt')) pnpmCommands.push(['pnpm', 'run', 'format'])
       if (git && tools.has('lefthook')) pnpmCommands.push(['pnpm', 'run', 'hooks:install'])
 
