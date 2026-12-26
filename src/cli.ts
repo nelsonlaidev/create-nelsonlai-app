@@ -9,11 +9,10 @@ import path from 'node:path'
 import { Command } from 'commander'
 import nodePlop from 'node-plop'
 
-import { defaultStyling, features, stylingChoices } from '@/core/feature-resolver'
+import { features } from '@/core/feature-resolver'
 import { defaultScope } from '@/prompts/project'
 
-const styles = stylingChoices.map(({ value }) => value)
-const featureChoices = features.map(({ name }) => name)
+const featureChoices = features.map(({ name }) => name).filter((name) => name !== 'tailwindcss')
 const defaultFeatures = features
   .filter(({ checked }) => checked)
   .map(({ name }) => name)
@@ -24,7 +23,6 @@ const program = new Command('create-nelsonlai-app')
   .option('--monorepo', 'Scaffold a pnpm and Turborepo monorepo with apps/web and packages/ui')
   .option('--no-monorepo', 'Scaffold a single-package project')
   .option('--scope <name>', `Workspace package scope for monorepos (default: "${defaultScope}")`)
-  .option('--styling <name>', `Styling: ${styles.join(', ')} (default: "${defaultStyling}")`)
   .option('--features <list>', `Comma-separated features, or "" for none. Choices: ${featureChoices.join(', ')}`)
   .option('--git', 'Initialize a Git repository and create the initial commit')
   .option('--no-git', 'Skip Git initialization')
@@ -35,7 +33,6 @@ const program = new Command('create-nelsonlai-app')
 const options = program.opts<{
   monorepo?: boolean
   scope?: string
-  styling?: string
   features?: string
   git?: boolean
   install?: boolean
@@ -52,12 +49,6 @@ try {
 
   const featuresBypass = options.features ?? (process.stdin.isTTY ? '_' : defaultFeatures)
 
-  if (options.styling !== undefined && !styles.includes(options.styling)) {
-    throw new Error(`Unknown styling: ${options.styling}. Choose ${styles.join(', ')}.`)
-  }
-  const fallbackStyling = process.stdin.isTTY ? '_' : defaultStyling
-  const stylingBypass = options.styling ?? (options.features === undefined ? fallbackStyling : 'none')
-
   const directory = process.cwd()
   const plop = await nodePlop(path.join(import.meta.dirname, 'plopfile.js'), {
     destBasePath: directory,
@@ -72,15 +63,10 @@ try {
     program.args[0] ?? '_',
     monorepoBypass,
     scopeBypass,
-    stylingBypass,
     featuresBypass,
     options.git?.toString() ?? '_',
     options.install?.toString() ?? '_',
   ])) as ProjectAnswers
-  if (options.styling === 'none') {
-    const conflict = answers.features.find((name) => styles.includes(name))
-    if (conflict) throw new Error(`${conflict} conflicts with --styling none.`)
-  }
   const destination = path.resolve(directory, answers.projectDirectory)
   const stagingParent = existsSync(destination) ? tmpdir() : path.dirname(destination)
   await mkdir(stagingParent, { recursive: true })

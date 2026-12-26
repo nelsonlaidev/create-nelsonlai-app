@@ -1,8 +1,4 @@
-{{#if pandacss}}
-import pandacss from '@pandacss/vite'
-{{else if tailwindcss}}
 import tailwindcss from '@tailwindcss/vite'
-{{/if}}
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 {{#if varlock}}
@@ -18,11 +14,7 @@ export default defineConfig({
 {{#if varlock}}
     varlockVitePlugin(),
 {{/if}}
-{{#if pandacss}}
-    pandacss(),
-{{else if tailwindcss}}
     tailwindcss(),
-{{/if}}
     devtools(),
     tanstackStart(),
     nitro(),

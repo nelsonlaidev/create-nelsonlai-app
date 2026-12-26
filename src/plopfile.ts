@@ -35,7 +35,6 @@ function registerProject(plop: NodePlopAPI) {
         destination,
         monorepo,
         scope: rawScope,
-        styling,
         features,
         git,
         install,
@@ -46,11 +45,9 @@ function registerProject(plop: NodePlopAPI) {
         staging: string
       }
       const scope = monorepo ? normalizeScope(rawScope ?? defaultScope) : ''
-      const selected = resolveFeatures(styling === 'none' ? features : [...features, styling], monorepo)
+      const selected = resolveFeatures([...features, 'tailwindcss'], monorepo)
       const tools = new Set(selected.map((feature) => feature.name))
       const vscodeExtensions = [...new Set(selected.flatMap((feature) => feature.vscodeExtension ?? []))].toSorted()
-      const tailwindcss = tools.has('tailwindcss')
-      const pandacss = tools.has('pandacss')
       const hasRootTsFiles = tools.has('oxlint') || tools.has('oxfmt') || tools.has('knip')
       const rawScopeWord = scope.slice(1)
       const scopeWord = monorepo && rawScopeWord !== 'repo' && rawScopeWord !== name ? rawScopeWord : ''
@@ -68,7 +65,6 @@ function registerProject(plop: NodePlopAPI) {
       if (monorepo) {
         templateEntries.push({ folder: 'monorepo', destination: rootDestination })
         if (hasRootTsFiles) templateEntries.push({ folder: 'monorepo/tsconfig', destination: rootDestination })
-        if (tailwindcss) templateEntries.push({ folder: 'monorepo/tailwindcss', destination: rootDestination })
         if (tools.has('varlock')) templateEntries.push({ folder: 'monorepo/varlock', destination: rootDestination })
       }
       for (const feature of selected) {
@@ -103,8 +99,6 @@ function registerProject(plop: NodePlopAPI) {
             githubActions: tools.has('github-actions'),
             vscode: tools.has('vscode'),
             vscodeExtensions,
-            tailwindcss,
-            pandacss,
           },
         })
       }
