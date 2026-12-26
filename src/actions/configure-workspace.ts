@@ -41,9 +41,8 @@ export async function configureWorkspace(directory: string, catalog: Record<stri
   if (!loaded) return
   const { workspace } = loaded
 
-  for (const [name, version] of catalogEntries) {
-    workspace.setIn(['catalog', name], version)
-  }
+  workspace.set('catalogMode', 'strict')
+  workspace.set('catalog', { unused: 'prune', entries: Object.fromEntries(catalogEntries) })
 
   spaceWorkspaceSections(workspace)
 

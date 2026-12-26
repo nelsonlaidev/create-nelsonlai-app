@@ -14,17 +14,6 @@ export type PackageManifest = Pick<Feature, 'dependencies' | 'devDependencies' |
   packageManager?: string
 }
 
-const monorepoCatalogPackages = new Set([
-  '@nelsonlaidev/typescript-config',
-  '@types/node',
-  '@types/react',
-  'react',
-  'tailwindcss',
-  'typescript',
-  'varlock',
-  'vite',
-])
-
 async function readManifest(file: string): Promise<PackageManifest> {
   return JSON.parse(await readFile(file, 'utf-8')) as PackageManifest
 }
@@ -53,7 +42,7 @@ export async function mergeMonorepoPackageJsons(directory: string, features: Fea
   }
   applyFeatures(web, appFeatures, { defaultTypecheck: true })
 
-  const catalog = await resolveManifestVersions([root, web, ui], monorepoCatalogPackages)
+  const catalog = await resolveManifestVersions([root, web, ui], { monorepo: true })
 
   await Promise.all([
     writeFile(rootFile, `${JSON.stringify(root, null, 2)}\n`),
@@ -107,7 +96,7 @@ function applyFeatures(
   }
 }
 
-async function resolveManifestVersions(manifests: PackageManifest[], catalogPackages?: ReadonlySet<string>) {
+async function resolveManifestVersions(manifests: PackageManifest[], { monorepo = false } = {}) {
   const entries = manifests.flatMap((manifest) =>
     (['dependencies', 'devDependencies'] as const).flatMap((field) => {
       const dependencies = manifest[field]
@@ -119,28 +108,20 @@ async function resolveManifestVersions(manifests: PackageManifest[], catalogPack
 
   for (const dependencies of entries) {
     for (const [name, value] of Object.entries(dependencies)) {
-      if (catalogPackages?.has(name)) {
-        if (value !== 'latest' && value !== 'catalog:') {
-          if (Object.hasOwn(catalog, name) && catalog[name] !== value) {
-            throw new Error(`Conflicting catalog versions for ${name}: ${catalog[name]} and ${value}.`)
-          }
-          catalog[name] = value
-        }
-      } else if (value === 'latest') {
+      if (value === 'workspace:*') continue
+      if (value === 'latest' || (monorepo && value === 'catalog:')) {
         toResolve.add(name)
+      } else if (monorepo) {
+        if (Object.hasOwn(catalog, name) && catalog[name] !== value) {
+          throw new Error(`Conflicting catalog versions for ${name}: ${catalog[name]} and ${value}.`)
+        }
+        catalog[name] = value
       }
+      if (monorepo) dependencies[name] = 'catalog:'
     }
   }
 
-  if (catalogPackages) {
-    for (const dependencies of entries) {
-      for (const name of Object.keys(dependencies)) {
-        if (catalogPackages.has(name) && !Object.hasOwn(catalog, name)) {
-          toResolve.add(name)
-        }
-      }
-    }
-  }
+  for (const name of Object.keys(catalog)) toResolve.delete(name)
 
   // Match pnpm 12’s default minimumReleaseAge across the entire project.
   const cutoff = Date.now() - 24 * 60 * 60 * 1000
@@ -148,22 +129,18 @@ async function resolveManifestVersions(manifests: PackageManifest[], catalogPack
     await Promise.all([...toResolve].map(async (name) => [name, await resolveLatestVersion(name, cutoff)] as const)),
   )
 
+  if (monorepo) return { ...catalog, ...Object.fromEntries(resolved) }
+
   for (const dependencies of entries) {
     for (const [name, value] of Object.entries(dependencies)) {
-      if (catalogPackages?.has(name)) {
-        if (!Object.hasOwn(catalog, name)) {
-          const version = resolved.get(name)
-          if (version) catalog[name] = version
-        }
-        dependencies[name] = 'catalog:'
-      } else if (value === 'latest') {
+      if (value === 'latest') {
         const version = resolved.get(name)
         if (version) dependencies[name] = version
       }
     }
   }
 
-  return Object.fromEntries(Object.entries(catalog).toSorted(([a], [b]) => a.localeCompare(b)))
+  return catalog
 }
 
 async function resolveLatestVersion(name: string, cutoff: number) {
