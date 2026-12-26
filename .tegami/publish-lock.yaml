@@ -1,14 +1,10 @@
 core:changelogs:
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Add Cloudflare Workers runtime option for TanStack Start\n\nAdd a `--runtime <name>` CLI option (`nitro` or `cloudflare`, defaulting to `nitro`) and an interactive Runtime prompt when scaffolding TanStack Start apps (single-package or monorepo).\n\nCloudflare Workers projects configure `cf` (`cloudflare.config.ts`), `@cloudflare/vite-plugin`, `workerd` build approval, Node.js `>=24.22.0`, `.cloudflare/types` in `tsconfig.json`, and `src/env.public.ts` with `.env.example` and Zod for public `VITE_*` environment variables. `varlock` is scoped to the Nitro runtime for now.\n"
-    filename: cloudflare-workers-runtime.md
-    v: 0.0.0
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Allow Lefthook build scripts by default\n\nSet `allowBuilds.lefthook` to `true` in the generated `pnpm-workspace.yaml` when the Lefthook feature is enabled.\n"
-    filename: lefthook-allow-builds.md
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Add a styling option and make Panda CSS the default\n\nChoose Panda CSS, Tailwind CSS, or no styling framework in the new Styling prompt or with `--styling pandacss`, `--styling tailwindcss`, or `--styling none`. Panda CSS replaces Tailwind CSS as the default for Next.js and TanStack Start, including monorepos.\n\nExisting `--features` lists keep their behavior. For example, `--features tailwindcss,oxlint` still enables Tailwind CSS and Oxlint, while `--features oxlint` alone adds no styling framework.\n"
+    filename: styling-option.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - cloudflare-workers-runtime.md
-      - lefthook-allow-builds.md
+      - styling-option.md
     id: npm:create-nelsonlai-app
     updated: true
 npm:packages:
