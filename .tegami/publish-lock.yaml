@@ -1,10 +1,18 @@
 core:changelogs:
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Add a styling option and make Panda CSS the default\n\nChoose Panda CSS, Tailwind CSS, or no styling framework in the new Styling prompt or with `--styling pandacss`, `--styling tailwindcss`, or `--styling none`. Panda CSS replaces Tailwind CSS as the default for Next.js and TanStack Start, including monorepos.\n\nExisting `--features` lists keep their behavior. For example, `--features tailwindcss,oxlint` still enables Tailwind CSS and Oxlint, while `--features oxlint` alone adds no styling framework.\n"
-    filename: styling-option.md
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Remove Cloudflare Workers support and the `--runtime` option\n\nGenerated projects now always use Nitro. Remove `--runtime nitro` from existing scripts.\n"
+    filename: remove-cloudflare.md
+    v: 0.0.0
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Remove Next.js support and the `--framework` option\n\nThe CLI now scaffolds TanStack Start projects without a framework prompt. Remove `--framework tanstack-start` from existing scripts.\n"
+    filename: remove-nextjs.md
+    v: 0.0.0
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: minor\n---\n\n### Remove Panda CSS support and the `--styling` option\n\nEvery generated project now includes Tailwind CSS, even with `--features \"\"`. Remove `--styling` and its value from existing scripts.\n"
+    filename: remove-pandacss.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - styling-option.md
+      - remove-cloudflare.md
+      - remove-nextjs.md
+      - remove-pandacss.md
     id: npm:create-nelsonlai-app
     updated: true
 npm:packages:
