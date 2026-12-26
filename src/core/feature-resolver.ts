@@ -6,6 +6,7 @@ import { knip } from '@/features/knip'
 import { lefthook } from '@/features/lefthook'
 import { oxfmt } from '@/features/oxfmt'
 import { oxlint } from '@/features/oxlint'
+import { pandacss } from '@/features/pandacss'
 import { reactCompiler } from '@/features/react-compiler'
 import { tailwindcss } from '@/features/tailwindcss'
 import { varlock } from '@/features/varlock'
@@ -53,6 +54,14 @@ export const features: Feature[] = [
   githubActions,
   dependabot,
   vscode,
+  pandacss,
+]
+
+export const defaultStyling = pandacss.name
+export const stylingChoices = [
+  { name: 'Panda CSS', value: pandacss.name },
+  { name: 'Tailwind CSS', value: tailwindcss.name },
+  { name: 'None', value: 'none' },
 ]
 
 export function isFeatureSupported(feature: Feature, framework?: Framework, runtime?: TanstackStartRuntime): boolean {

@@ -1,4 +1,6 @@
-{{#if varlock}}
+{{#if pandacss}}
+codegen
+{{else if varlock}}
 codegen
 {{/if}}
 {{#if lefthook}}
@@ -9,6 +11,10 @@ interruptible
 {{/if}}
 {{#if tailwindcss}}
 lightningcss
+{{/if}}
+{{#if pandacss}}
+outdir
+pandacss
 {{/if}}
 {{#if cloudflare}}
 workerd

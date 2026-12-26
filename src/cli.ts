@@ -11,14 +11,17 @@ import { Command } from 'commander'
 import nodePlop from 'node-plop'
 
 import {
+  defaultStyling,
   defaultTanstackStartRuntime,
   features,
   frameworks,
   getDefaultFeatureNames,
+  stylingChoices,
   tanstackStartRuntimes,
 } from '@/core/feature-resolver'
 import { defaultScope } from '@/prompts/project'
 
+const styles = stylingChoices.map(({ value }) => value)
 const featureChoices = features.map(({ name }) => name)
 const program = new Command('create-nelsonlai-app')
   .description('Scaffold a Next.js or TanStack Start project.')
@@ -31,6 +34,7 @@ const program = new Command('create-nelsonlai-app')
   .option('--monorepo', 'Scaffold a pnpm and Turborepo monorepo with apps/web and packages/ui')
   .option('--no-monorepo', 'Scaffold a single-package project')
   .option('--scope <name>', `Workspace package scope for monorepos (default: "${defaultScope}")`)
+  .option('--styling <name>', `Styling: ${styles.join(', ')} (default: "${defaultStyling}")`)
   .option('--features <list>', `Comma-separated features, or "" for none. Choices: ${featureChoices.join(', ')}`)
   .option('--git', 'Initialize a Git repository and create the initial commit')
   .option('--no-git', 'Skip Git initialization')
@@ -43,6 +47,7 @@ const options = program.opts<{
   runtime?: string
   monorepo?: boolean
   scope?: string
+  styling?: string
   features?: string
   git?: boolean
   install?: boolean
@@ -74,6 +79,12 @@ try {
     options.features ??
     (process.stdin.isTTY ? '_' : getDefaultFeatureNames(resolvedFramework, resolvedRuntime).join(','))
 
+  if (options.styling !== undefined && !styles.includes(options.styling)) {
+    throw new Error(`Unknown styling: ${options.styling}. Choose ${styles.join(', ')}.`)
+  }
+  const fallbackStyling = process.stdin.isTTY ? '_' : defaultStyling
+  const stylingBypass = options.styling ?? (options.features === undefined ? fallbackStyling : 'none')
+
   const directory = process.cwd()
   const plop = await nodePlop(path.join(import.meta.dirname, 'plopfile.js'), {
     destBasePath: directory,
@@ -96,10 +107,15 @@ try {
     runtimeBypass,
     monorepoBypass,
     scopeBypass,
+    stylingBypass,
     featuresBypass,
     options.git?.toString() ?? '_',
     options.install?.toString() ?? '_',
   ])) as ProjectAnswers
+  if (options.styling === 'none') {
+    const conflict = answers.features.find((name) => styles.includes(name))
+    if (conflict) throw new Error(`${conflict} conflicts with --styling none.`)
+  }
   const destination = path.resolve(directory, answers.projectDirectory)
   const stagingParent = existsSync(destination) ? tmpdir() : path.dirname(destination)
   await mkdir(stagingParent, { recursive: true })

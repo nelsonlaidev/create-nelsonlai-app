@@ -2,10 +2,14 @@
 import { Counter } from '{{scope}}/ui/components/counter'
 
 {{/if}}
+{{#if pandacss}}
+import { css } from '../../styled-system/css'
+
+{{/if}}
 function Page() {
   return (
     <main>
-      <h1>{{name}}</h1>
+      <h1{{#if pandacss}} className={css({ fontSize: '2xl', fontWeight: 'bold' })}{{/if}}>{{name}}</h1>
 {{#if monorepo}}
       <Counter />
 {{/if}}
