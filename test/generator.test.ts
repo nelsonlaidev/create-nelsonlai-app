@@ -16,8 +16,7 @@ import { parse } from 'yaml'
 
 import { configureWorkspace, formatWorkspaceFile } from '@/actions/configure-workspace'
 import { mergePackageJson } from '@/actions/merge-package-json'
-import { features, frameworks, resolveFeatures } from '@/core/feature-resolver'
-import { tailwindStylesheets } from '@/features/tailwindcss'
+import { features, resolveFeatures, tanstackStartRuntimes } from '@/core/feature-resolver'
 import { normalizeScope, validateScope } from '@/prompts/project'
 
 import generatorPackage from '../package.json' with { type: 'json' }
@@ -84,6 +83,8 @@ test('the CLI handles help and argument errors before prompting or creating file
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-args-'))
   const help = await execa(process.execPath, [bin, '--help'], { cwd: dir.path })
 
+  expect(help.stdout).toContain('TanStack Start')
+  expect(help.stdout).not.toContain('--framework')
   expect(help.stdout).toContain('[project-directory]')
   expect(help.stdout).toContain('Path to the project directory')
   for (const flag of [
@@ -105,25 +106,11 @@ test('the CLI handles help and argument errors before prompting or creating file
       { args: ['first', 'second'], message: /too many arguments/ },
       { args: ['--styling', 'invalid'], message: /Unknown styling/ },
       { args: ['--unknown'], message: /unknown option/ },
-      { args: ['--framework'], message: /argument missing/ },
+      { args: ['demo', '--framework', 'tanstack-start'], message: /unknown option/ },
       { args: ['--runtime'], message: /argument missing/ },
+      { args: ['demo', '--runtime', 'invalid'], message: /Unknown runtime/ },
       {
-        args: ['demo', '--framework', 'nextjs', '--runtime', 'cloudflare'],
-        message: /--runtime can only be used with --framework tanstack-start/,
-      },
-      { args: ['demo', '--framework', 'tanstack-start', '--runtime', 'invalid'], message: /runtime/ },
-      {
-        args: [
-          'demo',
-          '--framework',
-          'tanstack-start',
-          '--runtime',
-          'cloudflare',
-          '--features',
-          'varlock',
-          '--no-git',
-          '--no-install',
-        ],
+        args: ['demo', '--runtime', 'cloudflare', '--features', 'varlock', '--no-git', '--no-install'],
         message: /varlock/,
       },
       { args: ['demo', '--no-monorepo', '--scope', '@acme'], message: /--scope cannot be used with --no-monorepo/ },
@@ -154,35 +141,21 @@ test('the project prompt defaults to Panda CSS and accepts an explicit subset or
       | Array<{ checked: boolean; value: string }>
       | ((answers: Partial<ProjectAnswers>) => Array<{ checked: boolean; value: string }>)
   }>
-  const runtimePrompt = prompts.find(({ name }) => name === 'runtime') as
-    | {
-        name: string
-        default?: unknown
-        when?: boolean | ((answers: Partial<ProjectAnswers>) => boolean)
-        choices?:
-          | Array<{ checked: boolean; value: string }>
-          | ((answers: Partial<ProjectAnswers>) => Array<{ checked: boolean; value: string }>)
-      }
-    | undefined
+  const runtimePrompt = prompts.find(({ name }) => name === 'runtime')
   expect(runtimePrompt?.default).toBe('nitro')
   expect(
     typeof runtimePrompt?.choices === 'function'
       ? runtimePrompt.choices({}).map(({ value }) => value)
       : runtimePrompt?.choices?.map(({ value }) => value),
   ).toStrictEqual(['nitro', 'cloudflare'])
-  expect(typeof runtimePrompt?.when === 'function' && runtimePrompt.when({ framework: 'tanstack-start' })).toBe(true)
-  expect(typeof runtimePrompt?.when === 'function' && runtimePrompt.when({ framework: 'nextjs' })).toBe(false)
+  expect(runtimePrompt?.when).toBeUndefined()
 
   expect(prompts.find(({ name }) => name === 'monorepo')?.default).toBe(false)
   expect(prompts.find(({ name }) => name === 'scope')?.default).toBe('@repo')
   expect(prompts.find(({ name }) => name === 'styling')?.default).toBe('pandacss')
   const rawChoices = prompts.find(({ name }) => name === 'features')?.choices
-  const nitroChoices =
-    typeof rawChoices === 'function'
-      ? rawChoices({ framework: 'tanstack-start', runtime: 'nitro' })
-      : (rawChoices ?? [])
-  const cloudflareChoices =
-    typeof rawChoices === 'function' ? rawChoices({ framework: 'tanstack-start', runtime: 'cloudflare' }) : []
+  const nitroChoices = typeof rawChoices === 'function' ? rawChoices({ runtime: 'nitro' }) : (rawChoices ?? [])
+  const cloudflareChoices = typeof rawChoices === 'function' ? rawChoices({ runtime: 'cloudflare' }) : []
 
   expect(nitroChoices.map(({ value }) => value)).not.toContain('pandacss')
   expect(nitroChoices.map(({ value }) => value)).not.toContain('tailwindcss')
@@ -202,8 +175,7 @@ test('the project prompt defaults to Panda CSS and accepts an explicit subset or
     // oxlint-disable-next-line no-await-in-loop
     const answers = (await project.runPrompts([
       'demo',
-      'nextjs',
-      '_',
+      'nitro',
       'no',
       '_',
       'pandacss',
@@ -215,10 +187,9 @@ test('the project prompt defaults to Panda CSS and accepts an explicit subset or
     expect(answers.features).toStrictEqual(selected)
   }
 
-  if (runtimePrompt) runtimePrompt.when = true
-  await expect(
-    project.runPrompts(['demo', 'tanstack-start', 'cloudflare', 'no', '_', 'none', 'varlock', 'no', 'no']),
-  ).rejects.toThrow(/varlock/)
+  await expect(project.runPrompts(['demo', 'cloudflare', 'no', '_', 'none', 'varlock', 'no', 'no'])).rejects.toThrow(
+    /varlock/,
+  )
 
   expect(normalizeScope('acme')).toBe('@acme')
   expect(normalizeScope(' @acme/ ')).toBe('@acme')
@@ -228,7 +199,7 @@ test('the project prompt defaults to Panda CSS and accepts an explicit subset or
   expect(validateScope('repo//')).not.toBe(true)
 })
 
-test('selected features preserve framework scripts, packages, and metadata', async () => {
+test('selected features preserve existing scripts, packages, and metadata', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-manifest-'))
   const file = path.join(dir.path, 'package.json')
   const manifest = {
@@ -241,7 +212,7 @@ test('selected features preserve framework scripts, packages, and metadata', asy
   }
   await writeFile(file, JSON.stringify(manifest))
 
-  const selected = resolveFeatures('nextjs', ['oxlint', 'oxlint'])
+  const selected = resolveFeatures(['oxlint', 'oxlint'])
   expect(selected).toHaveLength(1)
   const [oxlint] = selected
 
@@ -266,103 +237,15 @@ const featureSelections = [
 ]
 
 test.each(featureSelections)(
-  'scaffolds a $name Next.js project with App Router and the selected features',
-  async ({ name, args, knip, reactCompiler }) => {
-    await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-nextjs-'))
-    const defaults = name === 'defaults'
-
-    const { stdout } = await execa(
-      process.execPath,
-      [bin, name, '--framework', 'nextjs', '--no-git', '--no-install', ...args],
-      { cwd: dir.path, env: { PATH: '' } },
-    )
-
-    const project = path.join(dir.path, name)
-    const paths = await readdir(project, { recursive: true })
-    const files = new Set(paths.map((file) => file.split(path.sep).join('/')))
-    const manifest = JSON.parse(
-      await readFile(path.join(project, 'package.json'), 'utf-8'),
-    ) as Required<PackageManifest>
-
-    expectDependencyVersions(manifest)
-    expect(manifest.engines.node).toBe('>=24.15.0')
-    expect(manifest.packageManager).toBe(generatorPackage.packageManager)
-
-    expect(files.has('.github/dependabot.yml')).toBe(false)
-    for (const file of ['.vscode/settings.json', '.vscode/extensions.json']) {
-      expect(files.has(file)).toBe(defaults)
-    }
-
-    expect(manifest.scripts.typecheck).toBe('tsc --noEmit')
-    expect(manifest.scripts.knip).toBe(knip ? 'knip' : undefined)
-    expect(manifest.scripts['hooks:install']).toBe(defaults ? 'lefthook install' : undefined)
-    expect(manifest.devDependencies.knip).toBe(knip ? '9.8.7' : undefined)
-    expect(files.has('knip.config.ts')).toBe(knip)
-    expect(files.has('.github/workflows/ci.yml')).toBe(defaults)
-
-    expect(manifest.scripts.build).toBe('next build')
-    expect(manifest.scripts.dev).toBe('next dev')
-    expect(manifest.scripts.start).toBe('next start')
-    expect(manifest.dependencies.next).toBeTruthy()
-
-    const integration = manifest.dependencies['@varlock/nextjs-integration']
-    expect(Boolean(integration)).toBe(defaults)
-    expect('varlock' in manifest.dependencies).toBe(defaults)
-    const workspace = parse(await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf-8')) as {
-      allowBuilds: Record<string, boolean>
-      overrides?: Record<string, string>
-    }
-    expect(workspace.allowBuilds.lefthook).toBe(defaults ? true : undefined)
-    expect(workspace.overrides?.['@next/env']).toBe(
-      defaults ? `npm:@varlock/nextjs-integration@${integration}` : undefined,
-    )
-
-    const config = await readFile(path.join(project, 'next.config.ts'), 'utf-8')
-    expect(config.includes('withVarlock(config)')).toBe(defaults)
-    expect(config.includes('reactCompiler: true')).toBe(reactCompiler)
-    expect('babel-plugin-react-compiler' in manifest.devDependencies).toBe(reactCompiler)
-    expect(manifest.devDependencies).not.toHaveProperty('oxc-transform-react')
-    expect(manifest.devDependencies['@nelsonlaidev/typescript-config']).toBeTruthy()
-    expect(manifest.devDependencies.vite).toBeUndefined()
-
-    for (const dependency of ['@pandacss/dev', 'postcss']) {
-      expect(dependency in manifest.devDependencies).toBe(defaults)
-    }
-
-    for (const file of ['next.config.ts', 'src/app/page.tsx', 'src/app/layout.tsx']) {
-      expect(files).toContain(file)
-    }
-    for (const file of ['vite.config.ts', 'src/router.tsx', 'src/routes']) {
-      expect(files).not.toContain(file)
-    }
-    for (const file of ['src/app/globals.css', 'postcss.config.mjs']) {
-      expect(files.has(file)).toBe(defaults)
-    }
-
-    const tsconfig = JSON.parse(await readFile(path.join(project, 'tsconfig.json'), 'utf-8')) as {
-      extends: string
-      compilerOptions: CompilerOptions
-    }
-    expect(Object.keys(tsconfig).slice(0, 3)).toStrictEqual(['compilerOptions', 'extends', 'include'])
-    expect(tsconfig.extends).toBe('@nelsonlaidev/typescript-config/nextjs.json')
-    expect(tsconfig.compilerOptions.paths).toStrictEqual({ '@/*': ['./src/*'] })
-
-    expect(stdout).toContain('pnpm exec next typegen')
-    expect(stdout).not.toContain('pnpm build')
-  },
-)
-
-test.each(featureSelections)(
   'scaffolds a $name TanStack Start project with pinned dependencies without running external commands',
   async ({ name, args, knip, reactCompiler }) => {
     await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-tanstack-'))
     const defaults = name === 'defaults'
 
-    const { stdout } = await execa(
-      process.execPath,
-      [bin, name, '--framework', 'tanstack-start', '--no-git', '--no-install', ...args],
-      { cwd: dir.path, env: { PATH: '' } },
-    )
+    const { stdout } = await execa(process.execPath, [bin, name, '--no-git', '--no-install', ...args], {
+      cwd: dir.path,
+      env: { PATH: '' },
+    })
 
     const project = path.join(dir.path, name)
     const manifest = JSON.parse(
@@ -471,7 +354,7 @@ test.each(featureSelections)(
 
     const { stdout } = await execa(
       process.execPath,
-      [bin, name, '--framework', 'tanstack-start', '--runtime', 'cloudflare', '--no-git', '--no-install', ...args],
+      [bin, name, '--runtime', 'cloudflare', '--no-git', '--no-install', ...args],
       { cwd: dir.path, env: { PATH: '' } },
     )
 
@@ -573,7 +456,7 @@ test.each(featureSelections)(
   },
 )
 
-test('infers tanstack-start from --runtime cloudflare and sanitizes worker names', async () => {
+test('sanitizes Cloudflare worker names', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-cf-implied-'))
   const name = 'my_app.web'
 
@@ -587,15 +470,14 @@ test('infers tanstack-start from --runtime cloudflare and sanitizes worker names
 })
 
 test.each([
-  { framework: 'nextjs', args: [] },
-  { framework: 'tanstack-start', args: [] },
-  { framework: 'tanstack-start', args: ['--features', 'github-actions'] },
-  { framework: 'nextjs', args: ['--features', 'github-actions,oxfmt'] },
-  { framework: 'tanstack-start', args: ['--features', 'github-actions,oxlint,cspell'] },
-])('GitHub Actions runs the selected scripts in build order for $framework with $args', async ({ framework, args }) => {
+  { args: [] },
+  { args: ['--features', 'github-actions'] },
+  { args: ['--features', 'github-actions,oxfmt'] },
+  { args: ['--features', 'github-actions,oxlint,cspell'] },
+])('GitHub Actions runs the selected scripts in build order with $args', async ({ args }) => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-ci-'))
 
-  await execa(process.execPath, [bin, 'demo', '--framework', framework, '--no-git', '--no-install', ...args], {
+  await execa(process.execPath, [bin, 'demo', '--no-git', '--no-install', ...args], {
     cwd: dir.path,
   })
 
@@ -629,16 +511,16 @@ test.each([
 })
 
 test.each([
-  { framework: 'nextjs', tools: [] },
-  { framework: 'nextjs', tools: ['oxlint', 'cspell', 'tailwindcss'] },
-  { framework: 'tanstack-start', tools: ['oxfmt', 'varlock'] },
-  { framework: 'tanstack-start', tools: ['oxfmt', 'oxlint', 'tailwindcss', 'cspell'] },
-])('VS Code configures $framework for $tools', async ({ framework, tools }) => {
+  { tools: [] },
+  { tools: ['oxlint', 'cspell', 'tailwindcss'] },
+  { tools: ['oxfmt', 'varlock'] },
+  { tools: ['oxfmt', 'oxlint', 'tailwindcss', 'cspell'] },
+])('VS Code configures the selected tools $tools', async ({ tools }) => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-vscode-'))
 
   await execa(
     process.execPath,
-    [bin, 'demo', '--framework', framework, '--features', ['vscode', ...tools].join(','), '--no-git', '--no-install'],
+    [bin, 'demo', '--features', ['vscode', ...tools].join(','), '--no-git', '--no-install'],
     { cwd: dir.path },
   )
 
@@ -656,7 +538,7 @@ test.each([
   expect(settings['js/ts.preferences.preferTypeOnlyAutoImports']).toBe(true)
 
   for (const key of ['files.watcherExclude', 'search.exclude', 'files.readonlyInclude']) {
-    expect(settings[key]).toStrictEqual(framework === 'tanstack-start' ? { '**/routeTree.gen.ts': true } : undefined)
+    expect(settings[key]).toStrictEqual({ '**/routeTree.gen.ts': true })
   }
 
   expect(settings['editor.codeActionsOnSave']).toStrictEqual(
@@ -678,11 +560,7 @@ test.each([false, true])('Dependabot groups weekly updates with GitHub Actions e
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-dependabot-'))
   const selected = ci ? 'dependabot,github-actions' : 'dependabot'
 
-  await execa(
-    process.execPath,
-    [bin, 'demo', '--framework', 'nextjs', '--features', selected, '--no-git', '--no-install'],
-    { cwd: dir.path },
-  )
+  await execa(process.execPath, [bin, 'demo', '--features', selected, '--no-git', '--no-install'], { cwd: dir.path })
 
   const config = parse(await readFile(path.join(dir.path, 'demo/.github/dependabot.yml'), 'utf-8')) as {
     version: number
@@ -713,33 +591,22 @@ test('Oxlint loads only the presets and peers for the selected stack', async () 
     'utf-8',
   )
 
-  for (const framework of frameworks) {
-    for (const monorepo of [false, true]) {
-      for (const tailwindcss of [false, true]) {
-        const selected = tailwindcss ? ['oxlint', 'tailwindcss'] : ['oxlint']
-        const [oxlint] = resolveFeatures(framework, selected, monorepo)
-        const devDependencies = oxlint?.devDependencies ?? {}
-        const config = plop.renderString(template, {
-          nextjs: framework === 'nextjs',
-          tanstackStart: framework === 'tanstack-start',
-          monorepo,
-          tailwindcss,
-          tailwindStylesheet: tailwindStylesheets[framework],
-        })
+  for (const monorepo of [false, true]) {
+    for (const tailwindcss of [false, true]) {
+      const selected = tailwindcss ? ['oxlint', 'tailwindcss'] : ['oxlint']
+      const [oxlint] = resolveFeatures(selected, monorepo)
+      const devDependencies = oxlint?.devDependencies ?? {}
+      const config = plop.renderString(template, { monorepo, tailwindcss })
 
-        expect(devDependencies['@nelsonlaidev/oxlint-config']).toBeTruthy()
-        expect('eslint-plugin-better-tailwindcss' in devDependencies).toBe(tailwindcss)
+      expect(devDependencies['@nelsonlaidev/oxlint-config']).toBeTruthy()
+      expect('eslint-plugin-better-tailwindcss' in devDependencies).toBe(tailwindcss)
 
-        expect(config).toMatch(/from '@nelsonlaidev\/oxlint-config'/)
-        expect(config).toMatch(/react\(\)/)
-        expect(config.includes('nextjs()')).toBe(framework === 'nextjs')
-        expect(config).not.toContain('next-env.d.ts')
-        expect(config.includes("rootDir: 'apps/web/'")).toBe(monorepo && framework === 'nextjs')
-        expect(config.includes('tailwindcss()')).toBe(tailwindcss)
-        const entryPoint = monorepo ? './src/styles/globals.css' : `./${tailwindStylesheets[framework]}`
-        expect(config.includes(entryPoint)).toBe(tailwindcss)
-        expect(config.includes("cwd: './packages/ui'")).toBe(monorepo && tailwindcss)
-      }
+      expect(config).toMatch(/from '@nelsonlaidev\/oxlint-config'/)
+      expect(config).toMatch(/react\(\)/)
+      expect(config.includes('tailwindcss()')).toBe(tailwindcss)
+      const entryPoint = monorepo ? './src/styles/globals.css' : './src/styles/index.css'
+      expect(config.includes(entryPoint)).toBe(tailwindcss)
+      expect(config.includes("cwd: './packages/ui'")).toBe(monorepo && tailwindcss)
     }
   }
 })
@@ -750,9 +617,7 @@ test('a conflicting script leaves the manifest intact', async () => {
   const original = '{"scripts":{"lint":"custom-lint"}}'
   await writeFile(file, original)
 
-  await expect(mergePackageJson(dir.path, resolveFeatures('nextjs', ['varlock', 'oxlint']))).rejects.toThrow(
-    /scripts\.lint/,
-  )
+  await expect(mergePackageJson(dir.path, resolveFeatures(['varlock', 'oxlint']))).rejects.toThrow(/scripts\.lint/)
   expect(await readFile(file, 'utf-8')).toBe(original)
 })
 
@@ -761,11 +626,11 @@ test('configureWorkspace keeps existing pnpm build settings', async () => {
   const file = path.join(dir.path, 'pnpm-workspace.yaml')
   await writeFile(file, 'packages: [.]\nallowBuilds:\n  esbuild: true\n  lefthook: true\n')
 
-  await configureWorkspace(dir.path, '1.2.3')
+  await configureWorkspace(dir.path, { vite: '1.2.3' })
   expect(parse(await readFile(file, 'utf-8'))).toStrictEqual({
     packages: ['.'],
     allowBuilds: { esbuild: true, lefthook: true },
-    overrides: { '@next/env': 'npm:@varlock/nextjs-integration@1.2.3' },
+    catalog: { vite: '1.2.3' },
   })
 })
 
@@ -822,7 +687,7 @@ test('the Lefthook template renders YAML for selected checks and for an empty se
   )
 
   for (const names of [[], ['oxlint', 'cspell']]) {
-    const checks = resolveFeatures('tanstack-start', names)
+    const checks = resolveFeatures(names)
     const rendered = plop.renderString(template, { checks })
 
     expect(rendered).toMatch(/^glob_matcher: doublestar\n\npre-commit:/)
@@ -852,7 +717,7 @@ test.each([
 
   const { stdout } = await execa(
     process.execPath,
-    [bin, argument, '--framework', 'tanstack-start', '--features', 'cspell,varlock', '--no-git', '--no-install'],
+    [bin, argument, '--features', 'cspell,varlock', '--no-git', '--no-install'],
     { cwd },
   )
 
@@ -891,11 +756,10 @@ test('rejects invalid names, files, and nonempty directories before scaffolding'
       { name: 'file', message: /not a directory/ },
       { name: 'new/Bad Name', message: /lowercase project name/ },
     ].map(async ({ name, message }) => {
-      const result = await execa(
-        process.execPath,
-        [bin, name, '--framework', 'nextjs', '--features', '', '--no-git', '--no-install'],
-        { cwd, reject: false },
-      )
+      const result = await execa(process.execPath, [bin, name, '--features', '', '--no-git', '--no-install'], {
+        cwd,
+        reject: false,
+      })
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toMatch(message)
     }),
@@ -914,10 +778,10 @@ test.each([false, true])(
     if (existing) await mkdir(destination, { recursive: true })
 
     const results = await Promise.all(
-      frameworks.map(async (framework) =>
+      tanstackStartRuntimes.map(async (runtime) =>
         execa(
           process.execPath,
-          [bin, destination, '--framework', framework, '--features', '', '--no-git', '--no-install'],
+          [bin, destination, '--runtime', runtime, '--features', '', '--no-git', '--no-install'],
           { cwd: dir.path, reject: false },
         ),
       ),
@@ -925,15 +789,16 @@ test.each([false, true])(
 
     expect(results.filter((result) => result.exitCode === 0)).toHaveLength(1)
 
-    const nextjs = results[frameworks.indexOf('nextjs')]?.exitCode === 0
+    const cloudflare = results[tanstackStartRuntimes.indexOf('cloudflare')]?.exitCode === 0
     const manifest = JSON.parse(
       await readFile(path.join(destination, 'package.json'), 'utf-8'),
     ) as Required<PackageManifest>
-    expect(manifest.scripts.build).toBe(nextjs ? 'next build' : 'vite build')
+    expect(manifest.scripts.build).toBe('vite build')
+    expect('nitro' in manifest.dependencies).toBe(!cloudflare)
 
     const files = await readdir(destination)
-    expect(files.includes('next.config.ts')).toBe(nextjs)
-    expect(files.includes('vite.config.ts')).toBe(!nextjs)
+    expect(files).toContain('vite.config.ts')
+    expect(files.includes('cloudflare.config.ts')).toBe(cloudflare)
     expect(await readdir(path.dirname(destination))).toStrictEqual(['web'])
   },
 )
@@ -945,12 +810,14 @@ test('Git initialization commits the scaffold even when installation is skipped'
   const env = { GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: '1' }
   const cwd = path.join(dir.path, 'demo')
 
-  await execa(process.execPath, [bin, 'demo', '--framework', 'nextjs', '--git', '--no-install'], { cwd: dir.path, env })
+  await execa(process.execPath, [bin, 'demo', '--git', '--no-install'], { cwd: dir.path, env })
 
   const log = await execa('git', ['log', '--format=%s'], { cwd, env })
   expect(log.stdout).toBe('chore: initial commit')
   const files = await execa('git', ['ls-tree', '-r', '--name-only', 'HEAD'], { cwd, env })
-  expect(files.stdout.split('\n')).toEqual(expect.arrayContaining(['.gitignore', 'package.json', 'src/app/page.tsx']))
+  expect(files.stdout.split('\n')).toEqual(
+    expect.arrayContaining(['.gitignore', 'package.json', 'src/routes/_main/index.tsx']),
+  )
   const status = await execa('git', ['status', '--porcelain'], { cwd, env })
   expect(status.stdout).toBe('')
 })
@@ -958,15 +825,11 @@ test('Git initialization commits the scaffold even when installation is skipped'
 test('an installation failure prints the path to the generated project', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-retry-'))
 
-  const result = await execa(
-    process.execPath,
-    [bin, 'Apps Folder/web', '--framework', 'nextjs', '--features', '', '--no-git', '--install'],
-    {
-      cwd: dir.path,
-      env: { PATH: '' },
-      reject: false,
-    },
-  )
+  const result = await execa(process.execPath, [bin, 'Apps Folder/web', '--features', '', '--no-git', '--install'], {
+    cwd: dir.path,
+    env: { PATH: '' },
+    reject: false,
+  })
 
   expect(result.exitCode).toBe(1)
   const cd = process.platform === 'win32' ? "Set-Location -LiteralPath 'Apps Folder\\web'" : "cd 'Apps Folder/web'"
@@ -980,33 +843,20 @@ test.each([
   ['--features', 'tailwindcss,pandacss'],
 ])('rejects conflicting styling options %s %s %s %s', async (...args) => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-conflict-'))
-  const result = await execa(
-    process.execPath,
-    [bin, 'demo', '--framework', 'nextjs', '--no-install', '--no-git', ...args],
-    { cwd: dir.path, reject: false },
-  )
+  const result = await execa(process.execPath, [bin, 'demo', '--no-install', '--no-git', ...args], {
+    cwd: dir.path,
+    reject: false,
+  })
   expect(result.exitCode).toBe(1)
   expect(result.stderr).toContain('conflicts with')
   expect(await readdir(dir.path)).toStrictEqual([])
 })
 
-test.each(frameworks)('configures Panda CSS in the %s web workspace', async (framework) => {
+test('configures Panda CSS in the web workspace', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-panda-'))
   await execa(
     process.execPath,
-    [
-      bin,
-      'demo',
-      '--framework',
-      framework,
-      '--monorepo',
-      '--no-install',
-      '--no-git',
-      '--styling',
-      'pandacss',
-      '--features',
-      'oxlint',
-    ],
+    [bin, 'demo', '--monorepo', '--no-install', '--no-git', '--styling', 'pandacss', '--features', 'oxlint'],
     { cwd: dir.path },
   )
   const web = path.join(dir.path, 'demo/apps/web')
@@ -1016,12 +866,11 @@ test.each(frameworks)('configures Panda CSS in the %s web workspace', async (fra
   expect(manifest.devDependencies.tailwindcss).toBeUndefined()
   expect(await readFile(path.join(web, '.gitignore'), 'utf-8')).toContain('styled-system/')
   expect(await readFile(path.join(web, 'panda.config.ts'), 'utf-8')).toContain('../../packages/ui/src/**/*.{ts,tsx}')
-  expect(await readFile(path.join(web, tailwindStylesheets[framework]), 'utf-8')).toContain(
+  expect(await readFile(path.join(web, 'src/styles/index.css'), 'utf-8')).toContain(
     '@layer reset, base, tokens, recipes, utilities;',
   )
-  const nextjs = framework === 'nextjs'
-  const config = await readFile(path.join(web, nextjs ? 'postcss.config.mjs' : 'vite.config.ts'), 'utf-8')
-  expect(config).toContain(nextjs ? '@pandacss/dev/postcss' : 'pandacss(),')
+  const config = await readFile(path.join(web, 'vite.config.ts'), 'utf-8')
+  expect(config).toContain('pandacss(),')
   expect(config).not.toContain('tailwindcss')
 })
 
@@ -1030,7 +879,7 @@ test.each([
   { args: ['--styling', 'none'], tailwind: false },
 ])('honors styling selection $args', async ({ args, tailwind }) => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-styling-'))
-  await execa(process.execPath, [bin, 'demo', '--framework', 'nextjs', '--no-install', '--no-git', ...args], {
+  await execa(process.execPath, [bin, 'demo', '--no-install', '--no-git', ...args], {
     cwd: dir.path,
   })
   const project = path.join(dir.path, 'demo')
@@ -1039,8 +888,9 @@ test.each([
   expect('eslint-plugin-better-tailwindcss' in manifest.devDependencies).toBe(tailwind)
   expect(manifest.devDependencies['@pandacss/dev']).toBeUndefined()
   expect(manifest.scripts.prepare).toBeUndefined()
-  const files = await readdir(project)
-  expect(files.includes('postcss.config.mjs')).toBe(tailwind)
+  expect('@tailwindcss/vite' in manifest.devDependencies).toBe(tailwind)
+  const config = await readFile(path.join(project, 'vite.config.ts'), 'utf-8')
+  expect(config.includes('tailwindcss()')).toBe(tailwind)
 })
 
 const monorepoVariants = [
@@ -1049,18 +899,16 @@ const monorepoVariants = [
   { label: 'custom-scope', args: ['--scope', 'acme/', '--styling', 'tailwindcss'], scope: '@acme', defaults: true },
 ]
 
-test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({ framework, ...variant }))))(
-  'scaffolds a $label $framework monorepo with apps/web, packages/ui, and catalog',
-  async ({ framework, label, args, scope, defaults }) => {
-    await using dir = await mkdtempDisposable(path.join(tmpdir(), `nelsonlai-mono-${framework}-`))
+test.each(monorepoVariants)(
+  'scaffolds a $label Nitro monorepo with apps/web, packages/ui, and catalog',
+  async ({ label, args, scope, defaults }) => {
+    await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-mono-'))
     const name = `demo-${label}`
-    const nextjs = framework === 'nextjs'
 
-    const { stdout } = await execa(
-      process.execPath,
-      [bin, name, '--framework', framework, '--no-git', '--no-install', ...args],
-      { cwd: dir.path, env: { PATH: '' } },
-    )
+    const { stdout } = await execa(process.execPath, [bin, name, '--no-git', '--no-install', ...args], {
+      cwd: dir.path,
+      env: { PATH: '' },
+    })
 
     const project = path.join(dir.path, name)
     const paths = await readdir(project, { recursive: true })
@@ -1087,8 +935,8 @@ test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({
     expect(files.has('.env.schema')).toBe(defaults)
     expect(files.has('apps/web/.env.schema')).toBe(defaults)
     expect(files.has('packages/ui/src/styles/globals.css')).toBe(defaults)
-    expect(files.has(nextjs ? 'apps/web/next.config.ts' : 'apps/web/vite.config.ts')).toBe(true)
-    expect(files.has(nextjs ? 'next.config.ts' : 'vite.config.ts')).toBe(false)
+    expect(files.has('apps/web/vite.config.ts')).toBe(true)
+    expect(files.has('vite.config.ts')).toBe(false)
 
     const rootManifest = JSON.parse(
       await readFile(path.join(project, 'package.json'), 'utf-8'),
@@ -1098,7 +946,7 @@ test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({
     expect(rootManifest.packageManager).toBe(generatorPackage.packageManager)
     expect(rootManifest.scripts.build).toBe('turbo run build')
     expect(rootManifest.scripts.dev).toBe('turbo watch dev')
-    expect(rootManifest.scripts.start).toBe(nextjs ? `pnpm --filter ${scope}/web start` : undefined)
+    expect(rootManifest.scripts.start).toBeUndefined()
     expect(rootManifest.scripts.typecheck).toBe(defaults ? 'turbo run typecheck typecheck:root' : 'turbo run typecheck')
     expect(rootManifest.scripts['typecheck:root']).toBe(defaults ? 'tsc --noEmit' : undefined)
     expect(rootManifest.scripts['env:check']).toBe(defaults ? 'turbo run env:check' : undefined)
@@ -1106,7 +954,7 @@ test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({
     expect(rootManifest.devDependencies.turbo).toBe('9.8.7')
     expect(rootManifest.devDependencies.typescript).toBe('catalog:')
     expect(rootManifest.devDependencies['@nelsonlaidev/typescript-config']).toBe(defaults ? 'catalog:' : undefined)
-    expect(rootManifest.devDependencies.varlock).toBe(nextjs && defaults ? 'catalog:' : undefined)
+    expect(rootManifest.devDependencies.varlock).toBeUndefined()
 
     const uiManifest = JSON.parse(
       await readFile(path.join(project, 'packages/ui/package.json'), 'utf-8'),
@@ -1132,7 +980,6 @@ test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({
     expect(uiTsconfig.compilerOptions.jsxImportSource).toBeUndefined()
 
     const counter = await readFile(path.join(project, 'packages/ui/src/components/counter.tsx'), 'utf-8')
-    expect(counter.startsWith("'use client'\n\n")).toBe(nextjs)
     expect(counter).toContain("import { useState } from 'react'")
     expect(counter).toContain("import { Button } from './button'")
 
@@ -1147,34 +994,28 @@ test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({
     expect(webManifest.devDependencies['@types/node']).toBe('catalog:')
     expect(webManifest.devDependencies['@types/react']).toBe('catalog:')
     expect(webManifest.devDependencies.tailwindcss).toBeUndefined()
-    expect(webManifest.devDependencies[nextjs ? '@tailwindcss/postcss' : '@tailwindcss/vite']).toBe(
-      defaults ? '9.8.7' : undefined,
-    )
+    expect(webManifest.devDependencies['@tailwindcss/vite']).toBe(defaults ? '9.8.7' : undefined)
     expect(webManifest.dependencies.varlock).toBe(defaults ? 'catalog:' : undefined)
-    expect(webManifest.devDependencies.vite).toBe(nextjs ? undefined : 'catalog:')
+    expect(webManifest.devDependencies.vite).toBe('catalog:')
     expect(webManifest).not.toHaveProperty('engines')
     expect(webManifest).not.toHaveProperty('packageManager')
 
     const workspaceRaw = await readFile(path.join(project, 'pnpm-workspace.yaml'), 'utf-8')
     expect(workspaceRaw).toContain('\nsaveExact: true\n\n')
     expect(workspaceRaw).toContain('\n\ncatalog:\n')
-    expect(workspaceRaw.includes('\n\noverrides:\n')).toBe(nextjs && defaults)
     const workspace = parse(workspaceRaw) as {
       packages: string[]
       saveExact: boolean
       allowBuilds: Record<string, boolean>
-      overrides?: Record<string, string>
       catalog: Record<string, string>
     }
     expect(workspace.packages).toStrictEqual(['apps/*', 'packages/*'])
     expect(workspace.saveExact).toBe(true)
     expect(workspace.allowBuilds).toStrictEqual({
-      ...(nextjs ? { sharp: true } : { esbuild: true }),
+      esbuild: true,
       ...(defaults ? { lightningcss: true, lefthook: true } : {}),
     })
-    expect(workspace.overrides?.['@next/env']).toBe(
-      nextjs && defaults ? `npm:@varlock/nextjs-integration@9.8.7` : undefined,
-    )
+    expect(workspace).not.toHaveProperty('overrides')
     expect(workspace.catalog).toStrictEqual({
       '@nelsonlaidev/typescript-config': '9.8.7',
       '@types/node': '9.8.7',
@@ -1183,88 +1024,61 @@ test.each(frameworks.flatMap((framework) => monorepoVariants.map((variant) => ({
       ...(defaults ? { tailwindcss: '9.8.7' } : {}),
       typescript: generatorPackage.devDependencies.typescript,
       ...(defaults ? { varlock: '9.8.7' } : {}),
-      ...(nextjs ? {} : { vite: '9.8.7' }),
+      vite: '9.8.7',
     })
 
     const turbo = JSON.parse(await readFile(path.join(project, 'turbo.json'), 'utf-8')) as {
       tasks: Record<string, { dependsOn?: string[]; outputs?: string[] }>
     }
-    expect(turbo.tasks[`${scope}/web#build`]?.outputs).toStrictEqual(
-      nextjs ? ['.next/**', '!.next/cache/**'] : ['.output/**'],
-    )
+    expect(turbo.tasks[`${scope}/web#build`]?.outputs).toStrictEqual(['.output/**'])
     expect(Boolean(turbo.tasks['//#typecheck:root'])).toBe(defaults)
     expect(Boolean(turbo.tasks['env:generate'])).toBe(defaults)
 
-    const pagePath = nextjs ? 'apps/web/src/app/page.tsx' : 'apps/web/src/routes/_main/index.tsx'
-    const page = await readFile(path.join(project, pagePath), 'utf-8')
+    const page = await readFile(path.join(project, 'apps/web/src/routes/_main/index.tsx'), 'utf-8')
     expect(page).toContain(`import { Counter } from '${scope}/ui/components/counter'`)
     expect(page).toContain('<Counter />')
-    expect(stdout).toContain(nextjs ? `pnpm --filter ${scope}/web exec next typegen` : 'pnpm build')
+    expect(stdout).toContain('pnpm build')
   },
 )
 
-test.each([
-  { framework: 'nextjs' as const, scope: '@repo' },
-  { framework: 'tanstack-start' as const, scope: '@acme' },
-])(
-  'configures monorepo tooling and Next/TanStack integrations for $framework with $scope',
-  async ({ framework, scope }) => {
-    await using dir = await mkdtempDisposable(path.join(tmpdir(), `nelsonlai-mono-tools-${framework}-`))
-    const nextjs = framework === 'nextjs'
+test.each(['@repo', '@acme'])('configures monorepo tooling for scope %s', async (scope) => {
+  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-mono-tools-'))
 
-    await execa(
-      process.execPath,
-      [
-        bin,
-        'demo',
-        '--framework',
-        framework,
-        '--monorepo',
-        '--scope',
-        scope,
-        '--styling',
-        'tailwindcss',
-        '--no-git',
-        '--no-install',
-      ],
-      { cwd: dir.path, env: { PATH: '' } },
-    )
+  await execa(
+    process.execPath,
+    [bin, 'demo', '--monorepo', '--scope', scope, '--styling', 'tailwindcss', '--no-git', '--no-install'],
+    { cwd: dir.path, env: { PATH: '' } },
+  )
 
-    const project = path.join(dir.path, 'demo')
-    const oxlintConfig = await readFile(path.join(project, 'oxlint.config.ts'), 'utf-8')
-    expect(oxlintConfig.includes("rootDir: 'apps/web/'")).toBe(nextjs)
-    expect(oxlintConfig).toContain("cwd: './packages/ui'")
-    expect(oxlintConfig).toContain("entryPoint: './src/styles/globals.css'")
+  const project = path.join(dir.path, 'demo')
+  const oxlintConfig = await readFile(path.join(project, 'oxlint.config.ts'), 'utf-8')
+  expect(oxlintConfig).toContain("cwd: './packages/ui'")
+  expect(oxlintConfig).toContain("entryPoint: './src/styles/globals.css'")
 
-    const settings = JSON.parse(await readFile(path.join(project, '.vscode/settings.json'), 'utf-8')) as Record<
-      string,
-      unknown
-    >
-    expect(settings['tailwindCSS.experimental.configFile']).toStrictEqual({
-      [`apps/web/${tailwindStylesheets[framework]}`]: 'apps/web/src/**',
-      'packages/ui/src/styles/globals.css': 'packages/ui/src/**',
-    })
+  const settings = JSON.parse(await readFile(path.join(project, '.vscode/settings.json'), 'utf-8')) as Record<
+    string,
+    unknown
+  >
+  expect(settings['tailwindCSS.experimental.configFile']).toStrictEqual({
+    'apps/web/src/styles/index.css': 'apps/web/src/**',
+    'packages/ui/src/styles/globals.css': 'packages/ui/src/**',
+  })
 
-    const css = await readFile(path.join(project, 'apps/web', tailwindStylesheets[framework]), 'utf-8')
-    expect(css).toBe(`@import '${scope}/ui/globals.css';\n\n@source '../**/*.{ts,tsx}';\n`)
+  const css = await readFile(path.join(project, 'apps/web', 'src/styles/index.css'), 'utf-8')
+  expect(css).toBe(`@import '${scope}/ui/globals.css';\n\n@source '../**/*.{ts,tsx}';\n`)
 
-    const names = await readFile(path.join(project, '.cspell/names.txt'), 'utf-8')
-    expect(names.includes('acme')).toBe(scope === '@acme')
+  const names = await readFile(path.join(project, '.cspell/names.txt'), 'utf-8')
+  expect(names.includes('acme')).toBe(scope === '@acme')
 
-    const techTerms = await readFile(path.join(project, '.cspell/tech-terms.txt'), 'utf-8')
-    expect(techTerms).toContain('interruptible')
+  const techTerms = await readFile(path.join(project, '.cspell/tech-terms.txt'), 'utf-8')
+  expect(techTerms).toContain('interruptible')
 
-    const cspell = await readFile(path.join(project, 'cspell.config.yaml'), 'utf-8')
-    expect(cspell.includes('apps/web/src/routeTree.gen.ts')).toBe(!nextjs)
+  const cspell = await readFile(path.join(project, 'cspell.config.yaml'), 'utf-8')
+  expect(cspell).toContain('apps/web/src/routeTree.gen.ts')
 
-    const expectedConfigText = nextjs ? `transpilePackages: ['${scope}/ui']` : 'tanstackStart()'
-    const appConfig = await readFile(
-      path.join(project, 'apps/web', nextjs ? 'next.config.ts' : 'vite.config.ts'),
-      'utf-8',
-    )
-    expect(appConfig).toContain(expectedConfigText)
-  },
-)
+  const appConfig = await readFile(path.join(project, 'apps/web/vite.config.ts'), 'utf-8')
+  expect(appConfig).toContain('tanstackStart()')
+})
 
 test.each([
   { scope: '@repo', uiFirst: true },
@@ -1273,19 +1087,7 @@ test.each([
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-mono-sort-'))
   await execa(
     process.execPath,
-    [
-      bin,
-      'demo',
-      '--framework',
-      'tanstack-start',
-      '--monorepo',
-      '--scope',
-      scope,
-      '--features',
-      '',
-      '--no-git',
-      '--no-install',
-    ],
+    [bin, 'demo', '--monorepo', '--scope', scope, '--features', '', '--no-git', '--no-install'],
     { cwd: dir.path, env: { PATH: '' } },
   )
 
@@ -1305,7 +1107,7 @@ test('Git initialization commits a monorepo scaffold even when installation is s
   const env = { GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: '1' }
   const cwd = path.join(dir.path, 'demo')
 
-  await execa(process.execPath, [bin, 'demo', '--framework', 'tanstack-start', '--monorepo', '--git', '--no-install'], {
+  await execa(process.execPath, [bin, 'demo', '--monorepo', '--git', '--no-install'], {
     cwd: dir.path,
     env,
   })
@@ -1335,7 +1137,7 @@ test.each(monorepoVariants)(
 
     const { stdout } = await execa(
       process.execPath,
-      [bin, name, '--framework', 'tanstack-start', '--runtime', 'cloudflare', '--no-git', '--no-install', ...args],
+      [bin, name, '--runtime', 'cloudflare', '--no-git', '--no-install', ...args],
       { cwd: dir.path, env: { PATH: '' } },
     )
 

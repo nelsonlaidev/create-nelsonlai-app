@@ -32,16 +32,14 @@ function spaceWorkspaceSections(workspace: Document) {
   }
 }
 
-export async function configureWorkspace(directory: string, integration?: string, catalog?: Record<string, string>) {
-  const catalogEntries = Object.entries(catalog ?? {}).toSorted(([a], [b]) => a.localeCompare(b))
-  if (!integration && catalogEntries.length === 0) return
+export async function configureWorkspace(directory: string, catalog: Record<string, string>) {
+  const catalogEntries = Object.entries(catalog).toSorted(([a], [b]) => a.localeCompare(b))
+  if (catalogEntries.length === 0) return
 
   const file = path.join(directory, 'pnpm-workspace.yaml')
   const loaded = await readWorkspaceDocument(file, true)
   if (!loaded) return
   const { workspace } = loaded
-
-  if (integration) workspace.setIn(['overrides', '@next/env'], `npm:@varlock/nextjs-integration@${integration}`)
 
   for (const [name, version] of catalogEntries) {
     workspace.setIn(['catalog', name], version)

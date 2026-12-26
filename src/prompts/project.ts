@@ -1,5 +1,5 @@
 import type { PlopGeneratorConfig } from 'plop'
-import type { Framework, TanstackStartRuntime } from '@/core/feature-resolver'
+import type { TanstackStartRuntime } from '@/core/feature-resolver'
 
 import {
   defaultStyling,
@@ -32,8 +32,7 @@ export function validateScope(input: string): true | string {
 
 export type ProjectAnswers = {
   projectDirectory: string
-  framework: Framework
-  runtime?: TanstackStartRuntime
+  runtime: TanstackStartRuntime
   monorepo: boolean
   scope?: string
   styling: string
@@ -44,7 +43,7 @@ export type ProjectAnswers = {
 
 function buildFeatureChoices(answers: Partial<ProjectAnswers> = {}) {
   return features
-    .filter((feature) => isFeatureSupported(feature, answers.framework, answers.runtime))
+    .filter((feature) => isFeatureSupported(feature, answers.runtime))
     .map(({ name, description, checked }) => ({
       name: `${name} — ${description}`,
       value: name,
@@ -83,9 +82,8 @@ function bypassFeaturePrompt(input: string): string[] {
 function validateFeatureSelection(selected: string[], answers?: Partial<ProjectAnswers>): true | string {
   for (const name of selected) {
     const feature = features.find((item) => item.name === name)
-    if (feature && !isFeatureSupported(feature, answers?.framework, answers?.runtime)) {
-      const target = answers?.runtime ? `the ${answers.runtime} runtime` : answers?.framework
-      return `${feature.name} is not supported with ${target}.`
+    if (feature && answers?.runtime && !isFeatureSupported(feature, answers.runtime)) {
+      return `${feature.name} is not supported with the ${answers.runtime} runtime.`
     }
   }
   return true
@@ -118,15 +116,6 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
     },
     {
       type: 'list',
-      name: 'framework',
-      message: 'Framework',
-      choices: [
-        { name: 'Next.js', value: 'nextjs' },
-        { name: 'TanStack Start', value: 'tanstack-start' },
-      ],
-    },
-    {
-      type: 'list',
       name: 'runtime',
       message: 'Runtime',
       default: defaultTanstackStartRuntime,
@@ -134,7 +123,6 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
         { name: 'Nitro', value: 'nitro' },
         { name: 'Cloudflare Workers', value: 'cloudflare' },
       ],
-      when: (answers: Partial<ProjectAnswers>) => answers.framework === 'tanstack-start',
     },
     {
       type: 'confirm',

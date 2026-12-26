@@ -1,7 +1,7 @@
 {
   "name": "create-nelsonlai-app",
   "version": "0.6.0",
-  "description": "Scaffold a Next.js or TanStack Start app with your choice of development tools.",
+  "description": "Scaffold a TanStack Start app with your choice of development tools.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nelsonlaidev/create-nelsonlai-app.git"

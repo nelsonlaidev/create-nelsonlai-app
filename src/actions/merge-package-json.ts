@@ -35,7 +35,6 @@ export async function mergePackageJson(directory: string, features: Feature[], o
   applyFeatures(manifest, features, { rootMetadata: true, defaultTypecheck: true, nodeEngine: options?.nodeEngine })
   await resolveManifestVersions([manifest])
   await writeFile(file, `${JSON.stringify(manifest, null, 2)}\n`)
-  return manifest
 }
 
 export async function mergeMonorepoPackageJsons(
@@ -66,7 +65,7 @@ export async function mergeMonorepoPackageJsons(
     writeFile(uiFile, `${JSON.stringify(ui, null, 2)}\n`),
   ])
 
-  return { root, web, ui, catalog }
+  return catalog
 }
 
 function mergeField(

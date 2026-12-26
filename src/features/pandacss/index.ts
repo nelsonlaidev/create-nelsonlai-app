@@ -4,7 +4,6 @@ export const pandacss: Feature = {
   name: 'pandacss',
   description: 'Style the app with Panda CSS',
   scope: 'app',
-  frameworks: ['nextjs', 'tanstack-start'],
   checked: false,
   conflicts: ['tailwindcss'],
   scripts: { prepare: 'panda codegen' },
@@ -12,8 +11,6 @@ export const pandacss: Feature = {
     '@pandacss/dev': 'latest',
     '@pandacss/preset-base': 'latest',
     '@pandacss/preset-panda': 'latest',
+    '@pandacss/vite': 'latest',
   },
-  additionalPackages: (framework) => ({
-    devDependencies: { [framework === 'nextjs' ? 'postcss' : '@pandacss/vite']: 'latest' },
-  }),
 }

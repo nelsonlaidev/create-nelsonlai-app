@@ -5,7 +5,6 @@ export const cspell: Feature = {
   vscodeExtension: 'streetsidesoftware.code-spell-checker',
   description: 'Check spelling in source and documentation',
   scope: 'root',
-  frameworks: ['nextjs', 'tanstack-start'],
   checked: true,
   devDependencies: { cspell: 'latest' },
   scripts: { spellcheck: 'cspell lint --no-progress' },
