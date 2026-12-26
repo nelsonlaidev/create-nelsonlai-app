@@ -10,10 +10,6 @@ import { Counter } from '{{scope}}/ui/components/counter'
 import { createFileRoute } from '@tanstack/react-router'
 {{/if}}
 
-{{#if pandacss}}
-import { css } from '../../../styled-system/css'
-
-{{/if}}
 export const Route = createFileRoute('/_main/')({
   component: RouteComponent,
 })
@@ -22,11 +18,11 @@ function RouteComponent() {
 {{#if monorepo}}
   return (
     <div>
-      <h1{{#if pandacss}} className={css({ fontSize: '2xl', fontWeight: 'bold' })}{{/if}}>{{name}}</h1>
+      <h1>{{name}}</h1>
       <Counter />
     </div>
   )
 {{else}}
-  return <h1{{#if pandacss}} className={css({ fontSize: '2xl', fontWeight: 'bold' })}{{/if}}>{{name}}</h1>
+  return <h1>{{name}}</h1>
 {{/if}}
 }

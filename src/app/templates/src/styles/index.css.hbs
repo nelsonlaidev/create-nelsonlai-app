@@ -1,11 +1,7 @@
-{{#if pandacss}}
-@layer reset, base, tokens, recipes, utilities;
-{{else if tailwindcss}}
 {{#if monorepo}}
 @import '{{scope}}/ui/globals.css';
 
 @source '../**/*.{ts,tsx}';
 {{else}}
 @import 'tailwindcss';
-{{/if}}
 {{/if}}

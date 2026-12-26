@@ -1,8 +1,7 @@
-import { defineConfig, react{{#if tailwindcss}}, tailwindcss{{/if}} } from '@nelsonlaidev/oxlint-config'
+import { defineConfig, react, tailwindcss } from '@nelsonlaidev/oxlint-config'
 
 export default defineConfig({
-  overrides: [react(){{#if tailwindcss}}, tailwindcss(){{/if}}],
-{{#if tailwindcss}}
+  overrides: [react(), tailwindcss()],
   settings: {
 {{#if monorepo}}
     'better-tailwindcss': {
@@ -15,5 +14,4 @@ export default defineConfig({
     },
 {{/if}}
   },
-{{/if}}
 })

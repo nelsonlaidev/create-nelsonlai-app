@@ -7,15 +7,10 @@ packages:
 {{/if}}
 
 allowBuilds:
-{{#if pandacss}}
-  '@parcel/watcher': true
-{{/if}}
   esbuild: true
 {{#if lefthook}}
   lefthook: true
 {{/if}}
-{{#if tailwindcss}}
   lightningcss: true
-{{/if}}
 
 saveExact: true

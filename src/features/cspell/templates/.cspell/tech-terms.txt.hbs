@@ -1,6 +1,4 @@
-{{#if pandacss}}
-codegen
-{{else if varlock}}
+{{#if varlock}}
 codegen
 {{/if}}
 {{#if lefthook}}
@@ -9,10 +7,4 @@ doublestar
 {{#if monorepo}}
 interruptible
 {{/if}}
-{{#if tailwindcss}}
 lightningcss
-{{/if}}
-{{#if pandacss}}
-outdir
-pandacss
-{{/if}}

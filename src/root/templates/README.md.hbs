@@ -21,7 +21,7 @@ Run `pnpm knip` to find unused files, exports, and dependencies.
 {{#if monorepo}}
 - `apps/web/src/router.tsx` configures the router. `apps/web/src/routes/__root.tsx` defines the HTML document and loads `apps/web/src/styles/index.css`.
 - `apps/web/src/routes/_main/route.tsx` wraps its child routes in the shared layout from `apps/web/src/components/main-layout.tsx`. The layout adds no URL segment.
-- `packages/ui` (`{{scope}}/ui`) exports shared UI components{{#if tailwindcss}} and base styles{{/if}}.
+- `packages/ui` (`{{scope}}/ui`) exports shared UI components and base styles.
 - As the app grows, group domain-specific components and server functions in `apps/web/src/features/<domain>/`. Keep shared hooks in `apps/web/src/hooks/` and shared application utilities in `apps/web/src/lib/`.
 {{else}}
 - `src/router.tsx` configures the router. `src/routes/__root.tsx` defines the HTML document and loads `src/styles/index.css`.

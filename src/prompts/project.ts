@@ -1,6 +1,6 @@
 import type { PlopGeneratorConfig } from 'plop'
 
-import { defaultStyling, features, stylingChoices } from '@/core/feature-resolver'
+import { features } from '@/core/feature-resolver'
 import { validateProjectDirectory } from '@/core/project-directory'
 
 export const defaultScope = '@repo'
@@ -27,7 +27,6 @@ export type ProjectAnswers = {
   projectDirectory: string
   monorepo: boolean
   scope?: string
-  styling: string
   features: string[]
   git: boolean
   install: boolean
@@ -76,7 +75,7 @@ const featuresPrompt: FeatureCheckboxPrompt = {
   type: 'checkbox',
   name: 'features',
   message: 'Project features',
-  choices: allChoices.filter(({ value }) => !stylingChoices.some((choice) => choice.value === value)),
+  choices: allChoices.filter(({ value }) => value !== 'tailwindcss'),
   bypass: bypassFeaturePrompt,
 }
 
@@ -103,13 +102,6 @@ export function projectPrompts(base: string): PlopGeneratorConfig['prompts'] {
       when: (answers: Partial<ProjectAnswers>) => Boolean(answers.monorepo),
       filter: normalizeScope,
       validate: validateScope,
-    },
-    {
-      type: 'list',
-      name: 'styling',
-      message: 'Styling',
-      choices: stylingChoices,
-      default: defaultStyling,
     },
     featuresPrompt,
     { type: 'confirm', name: 'git', message: 'Initialize Git and create the initial commit?', default: true },

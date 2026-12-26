@@ -86,28 +86,20 @@ test('the CLI handles help and argument errors before prompting or creating file
   expect(help.stdout).toContain('TanStack Start')
   expect(help.stdout).not.toContain('--framework')
   expect(help.stdout).not.toContain('--runtime')
+  expect(help.stdout).not.toContain('--styling')
   expect(help.stdout).toContain('[project-directory]')
   expect(help.stdout).toContain('Path to the project directory')
-  for (const flag of [
-    '--styling',
-    '--monorepo',
-    '--no-monorepo',
-    '--scope',
-    '--git',
-    '--no-git',
-    '--install',
-    '--no-install',
-  ]) {
+  for (const flag of ['--monorepo', '--no-monorepo', '--scope', '--git', '--no-git', '--install', '--no-install']) {
     expect(help.stdout).toContain(flag)
   }
 
   await Promise.all(
     [
       { args: ['first', 'second'], message: /too many arguments/ },
-      { args: ['--styling', 'invalid'], message: /Unknown styling/ },
       { args: ['--unknown'], message: /unknown option/ },
       { args: ['demo', '--framework', 'tanstack-start'], message: /unknown option/ },
       { args: ['demo', '--runtime', 'nitro'], message: /unknown option/ },
+      { args: ['demo', '--styling', 'tailwindcss'], message: /unknown option/ },
       { args: ['demo', '--no-monorepo', '--scope', '@acme'], message: /--scope cannot be used with --no-monorepo/ },
       { args: ['demo', '--monorepo', '--scope', 'Bad Scope'], message: /lowercase npm scope/ },
       { args: ['demo', '--scope', ''], message: /lowercase npm scope/ },
@@ -121,7 +113,7 @@ test('the CLI handles help and argument errors before prompting or creating file
   expect(await readdir(dir.path)).toStrictEqual([])
 })
 
-test('the project prompt defaults to Panda CSS and accepts an explicit subset or none', async () => {
+test('the project prompt accepts a subset of optional tools or none', async () => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-prompts-'))
   const plop = await nodePlop(fileURLToPath(new URL('../dist/plopfile.js', import.meta.url)), {
     destBasePath: dir.path,
@@ -137,28 +129,19 @@ test('the project prompt defaults to Panda CSS and accepts an explicit subset or
 
   expect(prompts.find(({ name }) => name === 'monorepo')?.default).toBe(false)
   expect(prompts.find(({ name }) => name === 'scope')?.default).toBe('@repo')
-  expect(prompts.find(({ name }) => name === 'styling')?.default).toBe('pandacss')
+  expect(prompts.some(({ name }) => name === 'styling')).toBe(false)
   const choices = prompts.find(({ name }) => name === 'features')?.choices ?? []
 
-  expect(choices.map(({ value }) => value)).not.toContain('pandacss')
   expect(choices.map(({ value }) => value)).not.toContain('tailwindcss')
   expect(choices.filter(({ checked }) => checked).map(({ value }) => value)).toStrictEqual(
-    features.map(({ name }) => name).filter((name) => !['dependabot', 'tailwindcss', 'pandacss'].includes(name)),
+    features.map(({ name }) => name).filter((name) => !['dependabot', 'tailwindcss'].includes(name)),
   )
   expect(choices).toContainEqual(expect.objectContaining({ value: 'dependabot', checked: false }))
 
   for (const selected of [['agents'], ['dependabot'], ['oxlint', 'oxfmt'], []]) {
     // The cases share an interactive prompt instance.
     // oxlint-disable-next-line no-await-in-loop
-    const answers = (await project.runPrompts([
-      'demo',
-      'no',
-      '_',
-      'pandacss',
-      selected.join(','),
-      'no',
-      'no',
-    ])) as ProjectAnswers
+    const answers = (await project.runPrompts(['demo', 'no', '_', selected.join(','), 'no', 'no'])) as ProjectAnswers
     expect(answers.monorepo).toBe(false)
     expect(answers.features).toStrictEqual(selected)
   }
@@ -281,8 +264,10 @@ test.each(featureSelections)(
       expect(manifest.devDependencies).not.toHaveProperty(dependency)
     }
 
-    for (const dependency of ['@pandacss/dev', '@pandacss/vite']) {
-      expect(dependency in manifest.devDependencies).toBe(defaults)
+    expect(config).toContain('tailwindcss()')
+    expect(await readFile(path.join(project, 'src/styles/index.css'), 'utf-8')).toContain("@import 'tailwindcss';")
+    for (const dependency of ['tailwindcss', '@tailwindcss/vite']) {
+      expect(dependency in manifest.devDependencies).toBe(true)
     }
 
     expect(stdout).not.toContain('tsr generate')
@@ -398,7 +383,7 @@ test.each([
   expect(settings['tailwindCSS.experimental.configFile']).toBeUndefined()
 
   expect(recommendations).toStrictEqual([
-    ...(tools.includes('tailwindcss') ? ['bradlc.vscode-tailwindcss'] : []),
+    'bradlc.vscode-tailwindcss',
     ...(tools.includes('oxlint') || tools.includes('oxfmt') ? ['oxc.oxc-vscode'] : []),
     ...(tools.includes('cspell') ? ['streetsidesoftware.code-spell-checker'] : []),
     ...(tools.includes('varlock') ? ['varlock.env-spec-language'] : []),
@@ -433,7 +418,7 @@ test.each([false, true])('Dependabot groups weekly updates with GitHub Actions e
   }
 })
 
-test('Oxlint loads only the presets and peers for the selected stack', async () => {
+test('Oxlint configures Tailwind CSS for both project layouts', async () => {
   const plop = await nodePlop()
   const template = await readFile(
     new URL('../src/features/oxlint/templates/oxlint.config.ts.hbs', import.meta.url),
@@ -441,22 +426,19 @@ test('Oxlint loads only the presets and peers for the selected stack', async () 
   )
 
   for (const monorepo of [false, true]) {
-    for (const tailwindcss of [false, true]) {
-      const selected = tailwindcss ? ['oxlint', 'tailwindcss'] : ['oxlint']
-      const [oxlint] = resolveFeatures(selected, monorepo)
-      const devDependencies = oxlint?.devDependencies ?? {}
-      const config = plop.renderString(template, { monorepo, tailwindcss })
+    const [oxlint] = resolveFeatures(['oxlint'], monorepo)
+    const devDependencies = oxlint?.devDependencies ?? {}
+    const config = plop.renderString(template, { monorepo })
 
-      expect(devDependencies['@nelsonlaidev/oxlint-config']).toBeTruthy()
-      expect('eslint-plugin-better-tailwindcss' in devDependencies).toBe(tailwindcss)
+    expect(devDependencies['@nelsonlaidev/oxlint-config']).toBeTruthy()
+    expect('eslint-plugin-better-tailwindcss' in devDependencies).toBe(true)
 
-      expect(config).toMatch(/from '@nelsonlaidev\/oxlint-config'/)
-      expect(config).toMatch(/react\(\)/)
-      expect(config.includes('tailwindcss()')).toBe(tailwindcss)
-      const entryPoint = monorepo ? './src/styles/globals.css' : './src/styles/index.css'
-      expect(config.includes(entryPoint)).toBe(tailwindcss)
-      expect(config.includes("cwd: './packages/ui'")).toBe(monorepo && tailwindcss)
-    }
+    expect(config).toMatch(/from '@nelsonlaidev\/oxlint-config'/)
+    expect(config).toMatch(/react\(\)/)
+    expect(config.includes('tailwindcss()')).toBe(true)
+    const entryPoint = monorepo ? './src/styles/globals.css' : './src/styles/index.css'
+    expect(config.includes(entryPoint)).toBe(true)
+    expect(config.includes("cwd: './packages/ui'")).toBe(monorepo)
   }
 })
 
@@ -685,66 +667,10 @@ test('an installation failure prints the path to the generated project', async (
   expect(await readFile(path.join(dir.path, 'Apps Folder/web/package.json'), 'utf-8')).toContain('"name": "web"')
 })
 
-test.each([
-  ['--styling', 'none', '--features', 'tailwindcss'],
-  ['--styling', 'pandacss', '--features', 'tailwindcss'],
-  ['--features', 'tailwindcss,pandacss'],
-])('rejects conflicting styling options %s %s %s %s', async (...args) => {
-  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-conflict-'))
-  const result = await execa(process.execPath, [bin, 'demo', '--no-install', '--no-git', ...args], {
-    cwd: dir.path,
-    reject: false,
-  })
-  expect(result.exitCode).toBe(1)
-  expect(result.stderr).toContain('conflicts with')
-  expect(await readdir(dir.path)).toStrictEqual([])
-})
-
-test('configures Panda CSS in the web workspace', async () => {
-  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-panda-'))
-  await execa(
-    process.execPath,
-    [bin, 'demo', '--monorepo', '--no-install', '--no-git', '--styling', 'pandacss', '--features', 'oxlint'],
-    { cwd: dir.path },
-  )
-  const web = path.join(dir.path, 'demo/apps/web')
-  const manifest = JSON.parse(await readFile(path.join(web, 'package.json'), 'utf-8')) as Required<PackageManifest>
-  expect(manifest.scripts.prepare).toBe('panda codegen')
-  expect(manifest.devDependencies['@pandacss/dev']).toBe('9.8.7')
-  expect(manifest.devDependencies.tailwindcss).toBeUndefined()
-  expect(await readFile(path.join(web, '.gitignore'), 'utf-8')).toContain('styled-system/')
-  expect(await readFile(path.join(web, 'panda.config.ts'), 'utf-8')).toContain('../../packages/ui/src/**/*.{ts,tsx}')
-  expect(await readFile(path.join(web, 'src/styles/index.css'), 'utf-8')).toContain(
-    '@layer reset, base, tokens, recipes, utilities;',
-  )
-  const config = await readFile(path.join(web, 'vite.config.ts'), 'utf-8')
-  expect(config).toContain('pandacss(),')
-  expect(config).not.toContain('tailwindcss')
-})
-
-test.each([
-  { args: ['--features', 'tailwindcss,oxlint'], tailwind: true },
-  { args: ['--styling', 'none'], tailwind: false },
-])('honors styling selection $args', async ({ args, tailwind }) => {
-  await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-styling-'))
-  await execa(process.execPath, [bin, 'demo', '--no-install', '--no-git', ...args], {
-    cwd: dir.path,
-  })
-  const project = path.join(dir.path, 'demo')
-  const manifest = JSON.parse(await readFile(path.join(project, 'package.json'), 'utf-8')) as Required<PackageManifest>
-  expect('tailwindcss' in manifest.devDependencies).toBe(tailwind)
-  expect('eslint-plugin-better-tailwindcss' in manifest.devDependencies).toBe(tailwind)
-  expect(manifest.devDependencies['@pandacss/dev']).toBeUndefined()
-  expect(manifest.scripts.prepare).toBeUndefined()
-  expect('@tailwindcss/vite' in manifest.devDependencies).toBe(tailwind)
-  const config = await readFile(path.join(project, 'vite.config.ts'), 'utf-8')
-  expect(config.includes('tailwindcss()')).toBe(tailwind)
-})
-
 const monorepoVariants = [
-  { label: 'tailwind', args: ['--monorepo', '--styling', 'tailwindcss'], scope: '@repo', defaults: true },
+  { label: 'default', args: ['--monorepo'], scope: '@repo', defaults: true },
   { label: 'minimal', args: ['--monorepo', '--features', ''], scope: '@repo', defaults: false },
-  { label: 'custom-scope', args: ['--scope', 'acme/', '--styling', 'tailwindcss'], scope: '@acme', defaults: true },
+  { label: 'custom-scope', args: ['--scope', 'acme/'], scope: '@acme', defaults: true },
 ]
 
 test.each(monorepoVariants)(
@@ -782,7 +708,7 @@ test.each(monorepoVariants)(
     expect(files.has('tsconfig.json')).toBe(defaults)
     expect(files.has('.env.schema')).toBe(defaults)
     expect(files.has('apps/web/.env.schema')).toBe(defaults)
-    expect(files.has('packages/ui/src/styles/globals.css')).toBe(defaults)
+    expect(files.has('packages/ui/src/styles/globals.css')).toBe(true)
     expect(files.has('apps/web/vite.config.ts')).toBe(true)
     expect(files.has('vite.config.ts')).toBe(false)
 
@@ -809,14 +735,14 @@ test.each(monorepoVariants)(
     ) as Required<PackageManifest> & { exports: Record<string, string> }
     expect(uiManifest.name).toBe(`${scope}/ui`)
     expect(uiManifest.exports).toStrictEqual({
-      ...(defaults ? { './globals.css': './src/styles/globals.css' } : {}),
+      './globals.css': './src/styles/globals.css',
       './components/*': './src/components/*.tsx',
     })
     expect(uiManifest.dependencies).toStrictEqual({ react: 'catalog:' })
     expect(uiManifest.devDependencies).toStrictEqual({
       '@nelsonlaidev/typescript-config': 'catalog:',
       '@types/react': 'catalog:',
-      ...(defaults ? { tailwindcss: 'catalog:' } : {}),
+      tailwindcss: 'catalog:',
       typescript: 'catalog:',
     })
     expect(uiManifest).not.toHaveProperty('engines')
@@ -842,7 +768,7 @@ test.each(monorepoVariants)(
     expect(webManifest.devDependencies['@types/node']).toBe('catalog:')
     expect(webManifest.devDependencies['@types/react']).toBe('catalog:')
     expect(webManifest.devDependencies.tailwindcss).toBeUndefined()
-    expect(webManifest.devDependencies['@tailwindcss/vite']).toBe(defaults ? '9.8.7' : undefined)
+    expect(webManifest.devDependencies['@tailwindcss/vite']).toBe('9.8.7')
     expect(webManifest.dependencies.nitro).toBe('3.1.0-rc.1')
     expect(webManifest.dependencies.varlock).toBe(defaults ? 'catalog:' : undefined)
     expect(webManifest.devDependencies.vite).toBe('catalog:')
@@ -862,7 +788,8 @@ test.each(monorepoVariants)(
     expect(workspace.saveExact).toBe(true)
     expect(workspace.allowBuilds).toStrictEqual({
       esbuild: true,
-      ...(defaults ? { lightningcss: true, lefthook: true } : {}),
+      lightningcss: true,
+      ...(defaults ? { lefthook: true } : {}),
     })
     expect(workspace).not.toHaveProperty('overrides')
     expect(workspace.catalog).toStrictEqual({
@@ -870,7 +797,7 @@ test.each(monorepoVariants)(
       '@types/node': '9.8.7',
       '@types/react': '9.8.7',
       react: '9.8.7',
-      ...(defaults ? { tailwindcss: '9.8.7' } : {}),
+      tailwindcss: '9.8.7',
       typescript: generatorPackage.devDependencies.typescript,
       ...(defaults ? { varlock: '9.8.7' } : {}),
       vite: '9.8.7',
@@ -894,11 +821,10 @@ test.each(monorepoVariants)(
 test.each(['@repo', '@acme'])('configures monorepo tooling for scope %s', async (scope) => {
   await using dir = await mkdtempDisposable(path.join(tmpdir(), 'nelsonlai-mono-tools-'))
 
-  await execa(
-    process.execPath,
-    [bin, 'demo', '--monorepo', '--scope', scope, '--styling', 'tailwindcss', '--no-git', '--no-install'],
-    { cwd: dir.path, env: { PATH: '' } },
-  )
+  await execa(process.execPath, [bin, 'demo', '--monorepo', '--scope', scope, '--no-git', '--no-install'], {
+    cwd: dir.path,
+    env: { PATH: '' },
+  })
 
   const project = path.join(dir.path, 'demo')
   const oxlintConfig = await readFile(path.join(project, 'oxlint.config.ts'), 'utf-8')

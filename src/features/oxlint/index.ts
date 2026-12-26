@@ -10,12 +10,11 @@ export const oxlint: Feature = {
   devDependencies: {
     '@eslint-react/eslint-plugin': 'latest',
     '@nelsonlaidev/oxlint-config': 'latest',
+    'eslint-plugin-better-tailwindcss': 'latest',
     'eslint-plugin-react-hooks': 'latest',
     oxlint: 'latest',
     'oxlint-tsgolint': 'latest',
   },
-  additionalDevDependencies: (selected) =>
-    selected.includes('tailwindcss') ? { 'eslint-plugin-better-tailwindcss': 'latest' } : undefined,
   scripts: { lint: 'oxlint', 'lint:fix': 'oxlint --fix' },
   preCommit: {
     glob: '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',

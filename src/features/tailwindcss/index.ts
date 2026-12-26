@@ -7,5 +7,5 @@ export const tailwindcss: Feature = {
   scope: 'app',
   checked: false,
   devDependencies: { '@tailwindcss/vite': 'latest' },
-  additionalDevDependencies: (_selected, monorepo) => (monorepo ? undefined : { tailwindcss: 'latest' }),
+  additionalDevDependencies: (monorepo) => (monorepo ? undefined : { tailwindcss: 'latest' }),
 }
