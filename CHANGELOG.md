@@ -1,3 +1,9 @@
+## create-nelsonlai-app@0.7.1
+
+### Use a strict pnpm catalog for all external monorepo dependencies
+
+Generated monorepos now manage all external dependencies and dev dependencies in `pnpm-workspace.yaml` with `catalogMode: strict` and `unused: prune`. Pinned versions and `workspace:*` references are preserved.
+
 ## create-nelsonlai-app@0.7.0
 
 ### Remove Cloudflare Workers support and the `--runtime` option
