@@ -712,7 +712,7 @@ test.each(monorepoVariants)(
     }
 
     expect(files.has('tsconfig.json')).toBe(defaults)
-    expect(files.has('.env.schema')).toBe(defaults)
+    expect(files.has('.env.schema')).toBe(false)
     expect(files.has('apps/web/.env.schema')).toBe(defaults)
     expect(files.has('packages/ui/src/styles/globals.css')).toBe(true)
     expect(files.has('apps/web/vite.config.ts')).toBe(true)
@@ -827,6 +827,7 @@ test.each(monorepoVariants)(
     expect(turbo.tasks[`${scope}/web#build`]?.inputs).toStrictEqual(defaults ? ['$TURBO_DEFAULT$', '.env*'] : undefined)
     expect(Boolean(turbo.tasks['//#typecheck:root'])).toBe(defaults)
     expect(Boolean(turbo.tasks['env:generate'])).toBe(defaults)
+    expect(turbo.tasks['env:generate']?.inputs).toStrictEqual(defaults ? ['.env.schema'] : undefined)
 
     const page = await readFile(path.join(project, 'apps/web/src/routes/_main/index.tsx'), 'utf-8')
     expect(page).toContain(`import { Counter } from '${scope}/ui/components/counter'`)
