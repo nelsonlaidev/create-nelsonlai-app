@@ -1,3 +1,21 @@
+## create-nelsonlai-app@0.7.2
+
+### Restore scroll positions instantly in generated projects
+
+Generated projects now set `scrollRestorationBehavior` to `'instant'` so the router restores scroll positions without animation.
+
+### Keep the Varlock schema in the web app
+
+Generated monorepos with Varlock now include only `apps/web/.env.schema`. You can still run `pnpm env:check` and `pnpm env:generate` from the workspace root.
+
+### Add a production start script to generated projects
+
+Run `pnpm build` followed by `pnpm start` from the project root to serve the Nitro build in either layout. Projects with Varlock load and validate the web app's environment at startup.
+
+### Simplify router creation in generated projects
+
+Generated projects now import `createRouter` without an alias and return its result directly from `getRouter()`. Router settings and behavior remain unchanged.
+
 ## create-nelsonlai-app@0.7.1
 
 ### Use a strict pnpm catalog for all external monorepo dependencies

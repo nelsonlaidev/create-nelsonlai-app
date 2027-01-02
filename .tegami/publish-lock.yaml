@@ -1,10 +1,22 @@
 core:changelogs:
-  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Use a strict pnpm catalog for all external monorepo dependencies\n\nGenerated monorepos now manage all external dependencies and dev dependencies in `pnpm-workspace.yaml` with `catalogMode: strict` and `unused: prune`. Pinned versions and `workspace:*` references are preserved.\n"
-    filename: strict-pnpm-catalog.md
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Restore scroll positions instantly in generated projects\n\nGenerated projects now set `scrollRestorationBehavior` to `'instant'` so the router restores scroll positions without animation.\n"
+    filename: instant-scroll-restoration.md
+    v: 0.0.0
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Keep the Varlock schema in the web app\n\nGenerated monorepos with Varlock now include only `apps/web/.env.schema`. You can still run `pnpm env:check` and `pnpm env:generate` from the workspace root.\n"
+    filename: monorepo-varlock-schema.md
+    v: 0.0.0
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Add a production start script to generated projects\n\nRun `pnpm build` followed by `pnpm start` from the project root to serve the Nitro build in either layout. Projects with Varlock load and validate the web app's environment at startup.\n"
+    filename: production-start-script.md
+    v: 0.0.0
+  - content: "---\npackages:\n  npm:create-nelsonlai-app:\n    type: patch\n---\n\n### Simplify router creation in generated projects\n\nGenerated projects now import `createRouter` without an alias and return its result directly from `getRouter()`. Router settings and behavior remain unchanged.\n"
+    filename: simplify-router-template.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - strict-pnpm-catalog.md
+      - instant-scroll-restoration.md
+      - monorepo-varlock-schema.md
+      - production-start-script.md
+      - simplify-router-template.md
     id: npm:create-nelsonlai-app
     updated: true
 npm:packages:
