@@ -41,7 +41,7 @@
     },
     "env:generate": {
       "dependsOn": ["^env:generate"],
-      "inputs": [".env.schema", "$TURBO_ROOT$/apps/web/.env.schema"],
+      "inputs": [".env.schema"],
       "outputs": ["src/env.ts"]
     }{{/if}}
   }

@@ -65,7 +65,6 @@ function registerProject(plop: NodePlopAPI) {
       if (monorepo) {
         templateEntries.push({ folder: 'monorepo', destination: rootDestination })
         if (hasRootTsFiles) templateEntries.push({ folder: 'monorepo/tsconfig', destination: rootDestination })
-        if (tools.has('varlock')) templateEntries.push({ folder: 'monorepo/varlock', destination: rootDestination })
       }
       for (const feature of selected) {
         templateEntries.push({
