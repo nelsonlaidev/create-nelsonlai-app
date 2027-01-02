@@ -29,6 +29,11 @@
       "persistent": true,
       "interruptible": true,
       "passThroughEnv": ["*"]
+    },
+    "start": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["*"]
     }{{#if varlock}},
     "env:check": {
       "cache": false,

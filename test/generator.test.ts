@@ -213,7 +213,10 @@ test.each(featureSelections)(
     expect(manifest.packageManager).toBe(generatorPackage.packageManager)
 
     expect(manifest.scripts['generate-routes']).toBeUndefined()
-    expect(manifest.scripts.start).toBeUndefined()
+    expect(manifest.scripts.start).toBe(
+      defaults ? 'varlock run -- node .output/server/index.mjs' : 'node .output/server/index.mjs',
+    )
+    expect(manifest.scripts.preview).toBe('vite preview')
     expect(manifest.scripts.typecheck).toBe('tsc --noEmit')
     expect(manifest.scripts.knip).toBe(knip ? 'knip' : undefined)
     expect(manifest.scripts['hooks:install']).toBe(defaults ? 'lefthook install' : undefined)
@@ -723,7 +726,7 @@ test.each(monorepoVariants)(
     expect(rootManifest.packageManager).toBe(generatorPackage.packageManager)
     expect(rootManifest.scripts.build).toBe('turbo run build')
     expect(rootManifest.scripts.dev).toBe('turbo watch dev')
-    expect(rootManifest.scripts.start).toBeUndefined()
+    expect(rootManifest.scripts.start).toBe('turbo run start')
     expect(rootManifest.scripts.typecheck).toBe(defaults ? 'turbo run typecheck typecheck:root' : 'turbo run typecheck')
     expect(rootManifest.scripts['typecheck:root']).toBe(defaults ? 'tsc --noEmit' : undefined)
     expect(rootManifest.scripts['env:check']).toBe(defaults ? 'turbo run env:check' : undefined)
@@ -764,6 +767,9 @@ test.each(monorepoVariants)(
       await readFile(path.join(project, 'apps/web/package.json'), 'utf-8'),
     ) as Required<PackageManifest>
     expect(webManifest.name).toBe(`${scope}/web`)
+    expect(webManifest.scripts.start).toBe(
+      defaults ? 'varlock run -- node .output/server/index.mjs' : 'node .output/server/index.mjs',
+    )
     expect(webManifest.dependencies[`${scope}/ui`]).toBe('workspace:*')
     expect(webManifest.dependencies.react).toBe('catalog:')
     expect(webManifest.devDependencies.typescript).toBe('catalog:')
@@ -817,6 +823,7 @@ test.each(monorepoVariants)(
       tasks: Record<string, { dependsOn?: string[]; inputs?: string[]; outputs?: string[] }>
     }
     expect(turbo.tasks[`${scope}/web#build`]?.outputs).toStrictEqual(['.output/**'])
+    expect(turbo.tasks.start).toStrictEqual({ cache: false, persistent: true, passThroughEnv: ['*'] })
     expect(turbo.tasks[`${scope}/web#build`]?.inputs).toStrictEqual(defaults ? ['$TURBO_DEFAULT$', '.env*'] : undefined)
     expect(Boolean(turbo.tasks['//#typecheck:root'])).toBe(defaults)
     expect(Boolean(turbo.tasks['env:generate'])).toBe(defaults)

@@ -19,6 +19,17 @@ pnpm dev
 
 Use `.` in place of `my-app` to create the project in the current directory. The directory must be empty.
 
+### Run a production build
+
+In either layout, run these commands from the generated project root to build the app and start the Nitro server.
+
+```sh
+pnpm build
+pnpm start
+```
+
+If you selected Varlock, `pnpm start` loads and validates the web app's environment before starting the server.
+
 ### Noninteractive usage
 
 ```sh

@@ -5,7 +5,8 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite dev --port 3000",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "{{#if varlock}}varlock run -- {{/if}}node .output/server/index.mjs"
   },
   "dependencies": {
 {{#if monorepo}}

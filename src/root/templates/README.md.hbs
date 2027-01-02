@@ -16,6 +16,19 @@ Edit `{{#if monorepo}}apps/web/{{/if}}src/routes/_main/index.tsx` to change the 
 Run `pnpm knip` to find unused files, exports, and dependencies.
 {{/if}}
 
+## Production
+
+Build the app and start the Nitro server from the project root.
+
+```sh
+pnpm build
+pnpm start
+```
+{{#if varlock}}
+
+`pnpm start` uses Varlock to load and validate the environment defined in `{{#if monorepo}}apps/web/{{/if}}.env.schema` before starting the server.
+{{/if}}
+
 ## Source layout
 
 {{#if monorepo}}
